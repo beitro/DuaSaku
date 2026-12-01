@@ -989,9 +989,13 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
             month: selectedMonth,
             tzOffset,
           });
+          const safeCsv =
+            csv && csv.trim().length > 0
+              ? csv
+              : 'Tanggal,Tipe,Kategori,Dompet,Pasangan,Nominal,Catatan\r\n';
           await triggerExportDownload(
             `duasaku-${selectedMonth}.csv`,
-            csv,
+            safeCsv,
             'text/csv;charset=utf-8'
           );
           showSuccess(`Laporan CSV bulan ${selectedMonth} berhasil diekspor.`);

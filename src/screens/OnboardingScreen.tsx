@@ -248,6 +248,7 @@ export function OnboardingScreen(): React.JSX.Element {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          style={{ flex: 1 }}
           contentContainerStyle={[
             styles.scrollContent,
             step === 'welcome' && styles.welcomeScrollContent,

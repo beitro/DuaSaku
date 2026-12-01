@@ -177,26 +177,15 @@ export function ProfileExportModal({
               Unduh ringkasan transaksi, anggaran, dan transfer bulan {selectedMonth}.
             </Text>
 
-            <View style={styles.exportRow}>
-              <TouchableOpacity
-                style={[styles.exportBtn, styles.exportCsvBtn, loading && styles.btnDisabled]}
-                onPress={() => handleExport('csv')}
-                disabled={loading}
-                accessibilityRole="button"
-                testID="export-csv-btn"
-              >
-                <Text style={styles.exportCsvText}>Ekspor CSV</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.exportBtn, styles.exportJsonBtn, loading && styles.btnDisabled]}
-                onPress={() => handleExport('json')}
-                disabled={loading}
-                accessibilityRole="button"
-                testID="export-json-btn"
-              >
-                <Text style={styles.exportJsonText}>Ekspor JSON</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={[styles.exportBtn, styles.exportCsvBtn, loading && styles.btnDisabled]}
+              onPress={() => handleExport('csv')}
+              disabled={loading}
+              accessibilityRole="button"
+              testID="export-excel-btn"
+            >
+              <Text style={styles.exportCsvText}>Ekspor Excel</Text>
+            </TouchableOpacity>
 
             <View style={styles.divider} />
 
