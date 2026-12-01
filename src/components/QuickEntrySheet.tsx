@@ -412,6 +412,7 @@ export function QuickEntrySheet(): React.JSX.Element | null {
             style={[
               styles.card,
               {
+                maxHeight: Math.max(280, height - SPACING.lg * 2),
                 opacity: sheetOpacity,
                 transform: [{ translateY: sheetTranslateY }],
               },
@@ -436,10 +437,11 @@ export function QuickEntrySheet(): React.JSX.Element | null {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             style={{
+              flexShrink: 1,
               maxHeight:
                 keyboardHeight > 0
-                  ? Math.max(160, height - keyboardHeight - 170)
-                  : height * 0.72,
+                  ? Math.max(140, height - keyboardHeight - 190)
+                  : Math.max(180, height - 210),
             }}
           >
             {/* Type Toggle */}

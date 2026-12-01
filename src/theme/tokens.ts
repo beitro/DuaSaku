@@ -15,7 +15,7 @@ export const COLORS = {
   textPrimary: '#2C211B',    // Espresso (14.55:1 on cream)
   textSecondary: '#6B5B51',  // Warm Taupe (6.02:1 on cream)
   textMuted: '#76675D',      // Warm Stone (5.04:1 on cream, 4.56:1 on sand)
-  textPlaceholder: '#8C7B70',// Input placeholders only
+  textPlaceholder: '#76675D',// Input placeholders and OTP placeholders
   textOnDark: '#FAF6F0',     // Cream on Hero Cocoa (12.13:1)
 
   // Terracotta (Primary / Expense)

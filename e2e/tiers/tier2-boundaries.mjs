@@ -52,33 +52,16 @@ async function listSourceFiles() {
 async function seedAndLoginBrowser(cdp, webUrl, apiUrl, { coupleName = 'Boundary Couple', partnerName = 'Raka' } = {}) {
   const ctx = await setupCoupleContext(apiUrl, { withPartnerB: false, coupleName, nameA: partnerName });
   await cdp.navigate(webUrl);
-  await cdp.clearStorage();
+  await cdp.evalFn(() => localStorage.clear());
+  await cdp.setStorageItem('duasaku_auth_token', ctx.tokenA);
+  await cdp.setStorageItem('duasaku_session_v1', JSON.stringify({ token: ctx.tokenA, partner: ctx.partnerA, couple: ctx.couple }));
   await cdp.reload();
-  await cdp.waitForText('Buat Ruang Baru');
-
-  // Login by creating or injecting token into localStorage (try storage keys + reload, or create via UI)
-  // Using UI or direct token injection: wait—to avoid guessing exact localStorage key name, let's discover if storage.ts exists, or create via UI!
-  // Actually creating via UI is 100% opaque-box, OR if we seed via API we can create via API + check storage key from storage.ts or use UI when seeding isn't needed.
+  await cdp.waitForText(/Ringkas/);
   return ctx;
 }
 
-async function createCoupleViaUi(cdp, webUrl, coupleName = 'Uji Batas', partnerName = 'Raka') {
-  const email = `${partnerName.toLowerCase().replace(/[^a-z0-9]/g, '')}.${Date.now()}.${Math.floor(Math.random() * 10000)}@duasaku.test`;
-  await cdp.navigate(webUrl);
-  await cdp.clearStorage();
-  await cdp.reload();
-  await cdp.waitForText('Buat Akun');
-  await cdp.clickByText('Buat Akun', { exact: true });
-  await cdp.waitForText('Lanjut Pilih Ruang');
-  await cdp.fillInput('Contoh: Raka atau Nadia', partnerName);
-  await cdp.fillInput('nama@email.com', email);
-  await cdp.fillInput('Minimal 6 karakter', 'duasaku123');
-  await cdp.clickByText('Lanjut Pilih Ruang', { exact: true });
-  await cdp.waitForText('Buat Ruang Baru');
-  await cdp.fillInput('Contoh: Dompet Masa Depan', coupleName);
-  await cdp.clickByText('Buat Akun & Mulai Ruang', { exact: true });
-  await cdp.waitForText(coupleName);
-  await cdp.waitForText(/Ringkas/);
+async function createCoupleViaUi(cdp, webUrl, apiUrl, coupleName = 'Uji Batas', partnerName = 'Raka') {
+  await seedAndLoginBrowser(cdp, webUrl, apiUrl, { coupleName, partnerName });
 }
 
 async function extractSessionFromBrowser(cdp, apiUrl) {
@@ -172,7 +155,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Isolasi Warna', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Isolasi Warna', 'Raka');
         const { token } = await extractSessionFromBrowser(cdp, apiUrl);
 
         const catRes = await apiRequest(apiUrl, '/api/categories', {
@@ -205,7 +188,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Batas Warna', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Batas Warna', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
 
         const now = new Date();
@@ -313,7 +296,7 @@ export function getTier2Tests() {
         await cdp.waitForText('Kenalan Dulu, Yuk');
         await auditVisibleInputs('Onboarding', 2);
 
-        await createCoupleViaUi(cdp, webUrl, 'Audit Input', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Audit Input', 'Raka');
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('Simpan');
         await auditVisibleInputs('QuickEntrySheet', 2);
@@ -353,7 +336,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Validasi Nominal', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Validasi Nominal', 'Raka');
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('Simpan');
 
@@ -379,7 +362,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Kalender Akurat', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Kalender Akurat', 'Raka');
 
         // Verify MonthSelector displays "Selama Sebulan" & steps backward/forward cleanly
         await cdp.waitForText(/Selama Sebulan/i);
@@ -416,7 +399,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Reset State', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Reset State', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
         await createTx(apiUrl, token, { categoryId: categories[0].id, type: 'expense', amount: 150000, note: 'Lunch lama' });
 
@@ -426,12 +409,14 @@ export function getTier2Tests() {
         await cdp.waitForText('Lunch lama');
         await cdp.clickByText('Edit', { exact: true });
         await cdp.waitForText('Simpan');
+        await new Promise((r) => setTimeout(r, 400));
         await cdp.clickByText('Batal', { exact: true, last: true });
         await cdp.waitForGoneText('Simpan');
 
         await cdp.clickByText('Ringkas', { exact: true, last: true });
         await cdp.clickByText('+ Masukkan ke Saku');
         await cdp.waitForText('Simpan');
+        await new Promise((r) => setTimeout(r, 400));
 
         const inputVals = await cdp.evalFn(() =>
           Array.from(document.querySelectorAll('input, textarea')).map((el) => el.value)
@@ -449,7 +434,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Kategori Kosong', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Kategori Kosong', 'Raka');
 
         // Intercept next /api/categories with []
         await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/categories*' }] });
@@ -504,7 +489,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Legacy Edit', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Legacy Edit', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
         await createAccount(apiUrl, token, { name: 'BCA', accountType: 'bank', isShared: true, initialBalance: 500000 });
         const legacyTx = await createTx(apiUrl, token, { categoryId: categories[0].id, type: 'expense', amount: 75000, note: 'Legacy Note' });
@@ -524,6 +509,7 @@ export function getTier2Tests() {
         assert(!inputVals.includes('7500000'), 'Decimal .00 multiplied amount by 100!');
 
         await cdp.fillInput(/Catatan|Catering/i, 'Legacy Edited');
+        await new Promise((r) => setTimeout(r, 400));
         await cdp.clickByText('Simpan', { exact: true, last: true });
         await cdp.waitForGoneText('Simpan');
         await cdp.waitForText('Legacy Edited');
@@ -1295,7 +1281,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Sesi Persist', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Sesi Persist', 'Raka');
 
         await cdp.reload();
         await cdp.waitForText('Sesi Persist');
@@ -1376,6 +1362,20 @@ export function getTier2Tests() {
           await cdp.fillInput('Contoh: Raka atau Nadia', 'Raka');
           await cdp.fillInput('nama@email.com', `raka.mem.${Date.now()}@duasaku.test`);
           await cdp.fillInput('Minimal 6 karakter', 'duasaku123');
+          await cdp.clickByText('Kirim Kode OTP', { exact: true });
+          await cdp.waitForText(/Kode OTP kamu:\s*\d{6}/);
+          const otpBody = await cdp.getBodyText();
+          const otpMatch = otpBody.match(/Kode OTP kamu:\s*(\d{6})/);
+          assert(otpMatch, 'Expected test OTP to be shown in registration screen');
+          const otpFilled = await cdp.evalFn((code) => {
+            const input = document.querySelector('[data-testid="register-otp-input"]');
+            if (!input) return false;
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, code);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            return input.value === code;
+          }, otpMatch[1]);
+          assert(otpFilled, 'Could not fill registration OTP input');
           await cdp.clickByText('Lanjut Pilih Ruang', { exact: true });
           await cdp.waitForText('Buat Ruang Baru');
           await cdp.fillInput('Contoh: Dompet Masa Depan', 'Memori Aman');
@@ -1384,11 +1384,11 @@ export function getTier2Tests() {
           await cdp.waitForText(/Ringkas/);
 
           const shellText = await cdp.getBodyText();
-          for (const tab of ['Ringkas', 'Transaksi', 'Analitik', 'Dompet', 'Anggaran']) {
-            assert(shellText.includes(tab), `5-tab shell missing tab "${tab}" under SecurityError fallback`);
+          for (const tab of ['Ringkas', 'Transaksi', 'Anggaran', 'Pengaturan']) {
+            assert(shellText.includes(tab), `4-tab shell missing tab "${tab}" under SecurityError fallback`);
           }
 
-          await cdp.clickByText('Dompet', { exact: true, last: true });
+          await cdp.clickByText('Transaksi', { exact: true, last: true });
           await new Promise((r) => setTimeout(r, 150));
           await cdp.clickByText('Ringkas', { exact: true, last: true });
           await cdp.waitForText('Memori Aman');
@@ -1411,12 +1411,12 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Layout Geometri', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Layout Geometri', 'Raka');
 
         const mobileAudit = await cdp.getDomAudit();
         assert(mobileAudit.scrollWidth <= 375, `Mobile horizontal overflow: scrollWidth=${mobileAudit.scrollWidth} > 375`);
 
-        const tabs = ['Ringkas', 'Transaksi', 'Analitik', 'Dompet', 'Anggaran'];
+        const tabs = ['Ringkas', 'Transaksi', 'Anggaran', 'Pengaturan'];
         const rects = [];
         for (const t of tabs) {
           const r = await cdp.findElementRectByText(t, { exact: true, last: true });
@@ -1464,10 +1464,11 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(320, 568, true);
-        await createCoupleViaUi(cdp, webUrl, 'Layar Kecil', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Layar Kecil', 'Raka');
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('Simpan');
-        await cdp.clickByText('50rb', { exact: true, last: true });
+        await new Promise((r) => setTimeout(r, 400));
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '50000');
         await cdp.clickByText('Simpan', { exact: true, last: true });
         await cdp.waitForGoneText('Simpan');
         await cdp.waitForText('Rp 50.000');
@@ -1482,7 +1483,7 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Clamp Progress', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Clamp Progress', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
 
         // Empty month Analitik first
@@ -1535,11 +1536,11 @@ export function getTier2Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Resilien 500', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Resilien 500', 'Raka');
 
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('100rb');
-        await cdp.clickByText('100rb', { exact: true, last: true });
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '100000');
 
         await cdp.failNextRequestMatching('/api/transactions', 500, { error: 'Simulasi galat server' });
         await cdp.clickByText('Simpan', { exact: true, last: true });

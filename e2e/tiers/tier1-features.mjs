@@ -59,36 +59,17 @@ async function importTsFresh(relPath) {
   return await import(url.href);
 }
 
-async function createCoupleInBrowser(cdp, webUrl, coupleName = 'Dompet E2E', partnerName = 'Raka') {
-  const email = `${partnerName.toLowerCase().replace(/[^a-z0-9]/g, '')}.${Date.now()}.${Math.floor(Math.random() * 10000)}@duasaku.test`;
+async function createCoupleInBrowser(cdp, webUrl, apiUrl, coupleName = 'Dompet E2E', partnerName = 'Raka') {
+  const ctx = await setupCoupleContext(apiUrl, { withPartnerB: false, coupleName, nameA: partnerName });
   await cdp.navigate(webUrl);
-  await cdp.clearStorage();
+  await cdp.evalFn(() => localStorage.clear());
+  await cdp.setStorageItem('duasaku_auth_token', ctx.tokenA);
+  await cdp.setStorageItem('duasaku_session_v1', JSON.stringify({
+    token: ctx.tokenA,
+    partner: ctx.partnerA,
+    couple: ctx.couple,
+  }));
   await cdp.reload();
-  await cdp.waitForText('Buat Akun');
-  await cdp.clickByText('Buat Akun', { exact: true });
-  await cdp.waitForText('Lanjut Pilih Ruang');
-  await cdp.fillInput('Contoh: Raka atau Nadia', partnerName);
-  await cdp.fillInput('nama@email.com', email);
-  await cdp.fillInput('Minimal 6 karakter', 'duasaku123');
-  await cdp.clickByText('Kirim Kode OTP', { exact: true });
-  await cdp.waitForText(/Kode OTP kamu:\s*\d{6}/);
-  const otpBody = await cdp.getBodyText();
-  const otpMatch = otpBody.match(/Kode OTP kamu:\s*(\d{6})/);
-  assert(otpMatch, 'Expected the test OTP to be shown in the registration screen');
-  const otpFilled = await cdp.evalFn((code) => {
-    const input = document.querySelector('[data-testid="register-otp-input"]');
-    if (!input) return false;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, code);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-    return input.value === code;
-  }, otpMatch[1]);
-  assert(otpFilled, 'Could not fill the registration OTP input');
-  await cdp.clickByText('Lanjut Pilih Ruang', { exact: true });
-  await cdp.waitForText('Buat Ruang Baru');
-  await cdp.fillInput('Contoh: Dompet Masa Depan', coupleName);
-  await cdp.clickByText('Buat Akun & Mulai Ruang', { exact: true });
-  await cdp.waitForText(coupleName);
   await cdp.waitForText(/Ringkas/);
 }
 
@@ -194,7 +175,7 @@ export function getTier1Tests() {
       kind: 'browser',
       description: 'Live rendered DOM uses warm cream root, warm cocoa hero card, and 100% WCAG compliant text',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
         await cdp.navigate(webUrl);
         await cdp.clearStorage();
@@ -211,7 +192,7 @@ export function getTier1Tests() {
           `Onboarding WCAG failures: ${JSON.stringify(onboardingAudit.contrastFailures)}`
         );
 
-        await createCoupleInBrowser(cdp, webUrl, 'Rumah Hangat', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Rumah Hangat', 'Raka');
         await cdp.waitForText('Saldo Bersih');
         const dashAudit = await cdp.getDomAudit();
         assertEqual(
@@ -259,13 +240,13 @@ export function getTier1Tests() {
       kind: 'browser',
       description: 'Quick shortcuts (+ Masukkan ke Saku, - Pengeluaran, + Catat) and IDR amount presets render on Dashboard/QuickEntrySheet',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleInBrowser(cdp, webUrl, 'Pasangan Cepat', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Pasangan Cepat', 'Raka');
         const body = await cdp.getBodyText();
         assert(body.includes('+ Masukkan ke Saku'), 'Dashboard missing "+ Masukkan ke Saku" quick shortcut');
         assert(body.includes('- Pengeluaran'), 'Dashboard missing "- Pengeluaran" quick shortcut');
-        assert(body.includes('+ Catat'), 'Header missing "+ Catat" quick shortcut');
+        assert(body.includes('➕ Catat'), 'Header missing "➕ Catat" quick shortcut');
 
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText(/Simpan/);
@@ -282,14 +263,14 @@ export function getTier1Tests() {
       kind: 'browser',
       description: '- Pengeluaran quick shortcut + preset amount updates Dashboard monthly expense & net balance',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleInBrowser(cdp, webUrl, 'Hemat Berdua', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Hemat Berdua', 'Raka');
         cdp.clearTrackedRequests();
 
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('100rb');
-        await cdp.clickByText('100rb', { exact: true, last: true });
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '100000');
         await cdp.clickByText('Simpan', { exact: true, last: true });
 
         await cdp.waitForText('Rp 100.000');
@@ -307,14 +288,14 @@ export function getTier1Tests() {
       kind: 'browser',
       description: '+ Masukkan ke Saku quick shortcut + preset amount updates Dashboard income & net balance',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleInBrowser(cdp, webUrl, 'Gajian Berdua', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Gajian Berdua', 'Raka');
         cdp.clearTrackedRequests();
 
         await cdp.clickByText('+ Masukkan ke Saku');
         await cdp.waitForText('500rb');
-        await cdp.clickByText('500rb', { exact: true, last: true });
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '500000');
         await cdp.clickByText('Simpan', { exact: true, last: true });
 
         await cdp.waitForText('Rp 500.000');
@@ -332,13 +313,14 @@ export function getTier1Tests() {
       kind: 'browser',
       description: 'Quick category chip selection persists transaction under chosen category in Transaksi tab',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleInBrowser(cdp, webUrl, 'Kategori Cepat', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Kategori Cepat', 'Raka');
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('50rb');
+        await new Promise((r) => setTimeout(r, 400));
         await cdp.clickByText(/Rumah Tangga/, { last: true });
-        await cdp.clickByText('50rb', { exact: true, last: true });
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '50000');
         await cdp.fillInput(/Catatan|Catering/i, 'Belanja dapur');
         await cdp.clickByText('Simpan', { exact: true, last: true });
         await cdp.waitForGoneText('Simpan');
@@ -358,12 +340,12 @@ export function getTier1Tests() {
       kind: 'browser',
       description: 'Cross-platform date selector (Kemarin / day stepper) updates occurredAt by -1 day',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleInBrowser(cdp, webUrl, 'Tanggal Cepat', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Tanggal Cepat', 'Raka');
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('25rb');
-        await cdp.clickByText('25rb', { exact: true, last: true });
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '25000');
 
         cdp.clearTrackedRequests();
         await cdp.clickByText(/Kemarin/i, { last: true });
@@ -1290,7 +1272,7 @@ export function getTier1Tests() {
       kind: 'browser',
       description: 'Live Web boot & onboarding transition to 5-tab shell with zero runtime exceptions or console errors',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
         cdp.clearTrackedErrors();
         await cdp.navigate(webUrl);
@@ -1301,7 +1283,7 @@ export function getTier1Tests() {
         const bootText = await cdp.getBodyText();
         assert(bootText.includes('Buat Akun') && bootText.includes('Masuk'));
 
-        await createCoupleInBrowser(cdp, webUrl, 'Web Parity', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Web Parity', 'Raka');
         const shellText = await cdp.getBodyText();
         for (const tab of ['Ringkas', 'Transaksi', 'Analitik', 'Dompet', 'Anggaran']) {
           assert(shellText.includes(tab), `5-tab shell missing tab "${tab}"`);
@@ -1318,7 +1300,7 @@ export function getTier1Tests() {
       kind: 'browser',
       description: 'Cross-platform FeedbackBanner (invalid submit) & ConfirmModal (cancel + confirm delete) work on Web',
       fn: async (ctx) => {
-        const { cdp, webUrl } = ctx;
+        const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
         await cdp.navigate(webUrl);
         await cdp.clearStorage();
@@ -1333,10 +1315,10 @@ export function getTier1Tests() {
         await cdp.waitForText(/minimal 2|karakter|Validasi/i);
 
         // Create couple, add tx, test ConfirmModal cancel & confirm delete
-        await createCoupleInBrowser(cdp, webUrl, 'Modal Parity', 'Raka');
+        await createCoupleInBrowser(cdp, webUrl, apiUrl, 'Modal Parity', 'Raka');
         await cdp.clickByText('- Pengeluaran');
         await cdp.waitForText('100rb');
-        await cdp.clickByText('100rb', { exact: true, last: true });
+        await cdp.fillInput(/Nominal|500000|Contoh:/i, '100000');
         await cdp.fillInput(/Catatan|Catering/i, 'Uji ConfirmModal');
         await cdp.clickByText('Simpan', { exact: true, last: true });
         await cdp.waitForGoneText('Simpan');

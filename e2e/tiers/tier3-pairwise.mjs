@@ -12,22 +12,13 @@ import {
 } from '../lib/harness.mjs';
 import { contrastRatio, parseColor } from '../lib/wcag.mjs';
 
-async function createCoupleViaUi(cdp, webUrl, coupleName = 'Pasangan Pairwise', partnerName = 'Raka') {
-  const email = `${partnerName.toLowerCase().replace(/[^a-z0-9]/g, '')}.${Date.now()}.${Math.floor(Math.random() * 10000)}@duasaku.test`;
+async function createCoupleViaUi(cdp, webUrl, apiUrl, coupleName = 'Pasangan Pairwise', partnerName = 'Raka') {
+  const ctx = await setupCoupleContext(apiUrl, { withPartnerB: false, coupleName, nameA: partnerName });
   await cdp.navigate(webUrl);
-  await cdp.clearStorage();
+  await cdp.evalFn(() => localStorage.clear());
+  await cdp.setStorageItem('duasaku_auth_token', ctx.tokenA);
+  await cdp.setStorageItem('duasaku_session_v1', JSON.stringify({ token: ctx.tokenA, partner: ctx.partnerA, couple: ctx.couple }));
   await cdp.reload();
-  await cdp.waitForText('Buat Akun');
-  await cdp.clickByText('Buat Akun', { exact: true });
-  await cdp.waitForText('Lanjut Pilih Ruang');
-  await cdp.fillInput('Contoh: Raka atau Nadia', partnerName);
-  await cdp.fillInput('nama@email.com', email);
-  await cdp.fillInput('Minimal 6 karakter', 'duasaku123');
-  await cdp.clickByText('Lanjut Pilih Ruang', { exact: true });
-  await cdp.waitForText('Buat Ruang Baru');
-  await cdp.fillInput('Contoh: Dompet Masa Depan', coupleName);
-  await cdp.clickByText('Buat Akun & Mulai Ruang', { exact: true });
-  await cdp.waitForText(coupleName);
   await cdp.waitForText(/Ringkas/);
 }
 
@@ -268,7 +259,7 @@ export function getTier3Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Warna Shortcut', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Warna Shortcut', 'Raka');
 
         const shortcutColors = await cdp.evalFn(() => {
           const findBg = (txt) => {
@@ -330,7 +321,7 @@ export function getTier3Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Bulan Filter', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Bulan Filter', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
 
         // Seed transaction in previous month
@@ -352,7 +343,8 @@ export function getTier3Tests() {
         await cdp.clickByText('Transaksi', { exact: true, last: true });
         await cdp.waitForText('Bulan Lalu Item');
 
-        await cdp.clickByText('Analitik', { exact: true, last: true });
+        await cdp.clickByText('Ringkas', { exact: true, last: true });
+        await cdp.clickByText(/Analitik/i, { clickableOnly: true });
         await cdp.waitForText('Rp 333.000');
       },
     },
@@ -366,7 +358,7 @@ export function getTier3Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Dompet Shortcut', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Dompet Shortcut', 'Raka');
         const { token } = await extractSessionFromBrowser(cdp, apiUrl);
         await createAccount(apiUrl, token, { name: 'GoPay Bersama', accountType: 'ewallet', isShared: true, initialBalance: 1000000 });
 
@@ -380,7 +372,8 @@ export function getTier3Tests() {
         await cdp.waitForGoneText('Simpan');
         await cdp.waitForText('Rp 250.000');
 
-        await cdp.clickByText('Dompet', { exact: true, last: true });
+        await cdp.clickByText('Ringkas', { exact: true, last: true });
+        await cdp.clickByText(/Total Dompet/i, { clickableOnly: true });
         await cdp.waitForText('GoPay Bersama');
         await cdp.waitForText('Rp 750.000');
       },
@@ -395,7 +388,7 @@ export function getTier3Tests() {
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
-        await createCoupleViaUi(cdp, webUrl, 'Budget Shortcut', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Budget Shortcut', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
         const now = new Date();
         const m = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -416,7 +409,7 @@ export function getTier3Tests() {
         await cdp.waitForText('50%');
 
         // Add another 100rb + 50rb? Use custom 150000 via + Catat -> 125%
-        await cdp.clickByText('+ Catat');
+        await cdp.clickByText('➕ Catat', { exact: true, last: true });
         await cdp.waitForText('Simpan');
         await cdp.fillInput(/Nominal|500000|Contoh:/i, '150000');
         await cdp.clickByText('Simpan', { exact: true, last: true });
@@ -435,7 +428,7 @@ export function getTier3Tests() {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
         cdp.clearTrackedErrors();
-        await createCoupleViaUi(cdp, webUrl, 'Legacy Web', 'Raka');
+        await createCoupleViaUi(cdp, webUrl, ctx.apiUrl, 'Legacy Web', 'Raka');
         const { token, categories } = await extractSessionFromBrowser(cdp, apiUrl);
         await createTx(apiUrl, token, { categoryId: categories[0].id, type: 'expense', amount: 85000, note: 'Warisan' });
 
@@ -449,7 +442,8 @@ export function getTier3Tests() {
         await cdp.clickByText(/Pos\s*&\s*Target|^Pos$/i, { clickableOnly: true });
         await cdp.waitForText(/Menikah/);
 
-        await cdp.clickByText(/^(?:📝\s*)?Catatan$/i, { clickableOnly: true });
+        await cdp.clickByText('Ringkas', { exact: true, last: true });
+        await cdp.clickByText(/Catatan Bersama/i, { clickableOnly: true });
         await cdp.waitForText(/Catatan/i);
 
         const errs = cdp.getErrors();

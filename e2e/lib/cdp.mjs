@@ -706,15 +706,26 @@ export class CdpClient {
   }
 
   async clickByText(textOrRegex, opts = {}) {
-    const found = await this.findElementRectByText(textOrRegex, {
+    const findOpts = {
       ...opts,
       clickableOnly: opts.clickableOnly ?? false,
-    });
+    };
+    let found = await this.findElementRectByText(textOrRegex, findOpts);
     if (!found) {
       const body = await this.getBodyText();
       throw new Error(
         `Element with text ${String(textOrRegex)} not found. Visible DOM:\n${body.slice(0, 600)}`
       );
+    }
+    // Wait briefly for any entrance/sheet animation or scrollIntoView to settle before clicking
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await new Promise((r) => setTimeout(r, 60));
+      const next = await this.findElementRectByText(textOrRegex, findOpts);
+      if (!next) break;
+      const dx = Math.abs(next.rect.left - found.rect.left);
+      const dy = Math.abs(next.rect.top - found.rect.top);
+      found = next;
+      if (dx <= 1 && dy <= 1) break;
     }
     const cx = found.rect.left + found.rect.width / 2;
     const cy = found.rect.top + found.rect.height / 2;
