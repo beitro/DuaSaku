@@ -42,6 +42,9 @@ export const COLORS = {
   heroExpense: '#F4A58E',    // 6.61:1 on heroCocoa
   heroDivider: '#52423A',
 
+  // Danger (Destructive actions)
+  dangerBtn: '#C62828',      // High-contrast red for destructive CTAs (5.62:1 with white)
+
   // Overlay & Utility
   white: '#FFFFFF',
   backdrop: 'rgba(44, 33, 27, 0.48)',

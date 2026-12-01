@@ -31,7 +31,7 @@ export function DashboardScreen(): React.JSX.Element {
       >
         <HeroStatRow
           items={[
-            { label: 'Pemasukan', value: formatRp(summary?.totalIncome ?? 0), tone: 'income' },
+            { label: 'Masuk ke Saku', value: formatRp(summary?.totalIncome ?? 0), tone: 'income' },
             { label: 'Pengeluaran', value: formatRp(summary?.totalExpense ?? 0), tone: 'expense' },
           ]}
         />
@@ -53,7 +53,7 @@ export function DashboardScreen(): React.JSX.Element {
             onPress={() => openNewTransaction('income')}
             testID="stub-quick-income-btn"
           >
-            <Text style={styles.btnText}>+ Pemasukan</Text>
+            <Text style={styles.btnText}>+ Masukkan ke Saku</Text>
           </TouchableOpacity>
         </View>
 
@@ -118,7 +118,7 @@ export function DashboardScreen(): React.JSX.Element {
             <Text style={styles.partnerNet}>Net: {formatRp(partner.net)}</Text>
           </View>
           <View style={styles.partnerRow}>
-            <Text style={styles.incomeText}>Masuk: {formatRp(partner.income)}</Text>
+            <Text style={styles.incomeText}>Masuk ke Saku: {formatRp(partner.income)}</Text>
             <Text style={styles.expenseText}>Keluar: {formatRp(partner.expense)}</Text>
           </View>
         </View>
@@ -219,6 +219,8 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontWeight: '800',
     fontSize: 13,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   presetLabel: {
     fontSize: 12,

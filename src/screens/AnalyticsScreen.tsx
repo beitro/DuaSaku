@@ -22,7 +22,7 @@ export function AnalyticsScreen(): React.JSX.Element {
       <DashboardHero kicker={`Analitik — ${formatMonthLabel(selectedMonth)}`}>
         <View style={styles.kpiGrid}>
           <View style={styles.kpiItem}>
-            <Text style={styles.kpiLabel}>Pemasukan</Text>
+            <Text style={styles.kpiLabel}>Masuk ke Saku</Text>
             <Text style={styles.kpiIncome}>{formatRp(totals.totalIncome)}</Text>
           </View>
           <View style={styles.kpiItem}>
@@ -61,7 +61,7 @@ export function AnalyticsScreen(): React.JSX.Element {
               />
             </View>
             <View style={styles.rowBetween}>
-              <Text style={styles.incomeText}>Masuk: {formatRp(cat.income)}</Text>
+              <Text style={styles.incomeText}>Masuk ke Saku: {formatRp(cat.income)}</Text>
               <Text style={styles.expenseText}>Keluar: {formatRp(cat.expense)}</Text>
             </View>
           </View>
@@ -80,7 +80,7 @@ export function AnalyticsScreen(): React.JSX.Element {
           </View>
           <View style={styles.rowBetween}>
             <Text style={styles.incomeText}>
-              Masuk: {formatRp(partner.income)} ({Math.round(partner.incomePercent)}%)
+              Masuk ke Saku: {formatRp(partner.income)} ({Math.round(partner.incomePercent)}%)
             </Text>
             <Text style={styles.expenseText}>
               Keluar: {formatRp(partner.expense)} ({Math.round(partner.expensePercent)}%)

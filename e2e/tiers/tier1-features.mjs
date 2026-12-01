@@ -70,6 +70,20 @@ async function createCoupleInBrowser(cdp, webUrl, coupleName = 'Dompet E2E', par
   await cdp.fillInput('Contoh: Raka atau Nadia', partnerName);
   await cdp.fillInput('nama@email.com', email);
   await cdp.fillInput('Minimal 6 karakter', 'duasaku123');
+  await cdp.clickByText('Kirim Kode OTP', { exact: true });
+  await cdp.waitForText(/Kode OTP kamu:\s*\d{6}/);
+  const otpBody = await cdp.getBodyText();
+  const otpMatch = otpBody.match(/Kode OTP kamu:\s*(\d{6})/);
+  assert(otpMatch, 'Expected the test OTP to be shown in the registration screen');
+  const otpFilled = await cdp.evalFn((code) => {
+    const input = document.querySelector('[data-testid="register-otp-input"]');
+    if (!input) return false;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, code);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return input.value === code;
+  }, otpMatch[1]);
+  assert(otpFilled, 'Could not fill the registration OTP input');
   await cdp.clickByText('Lanjut Pilih Ruang', { exact: true });
   await cdp.waitForText('Buat Ruang Baru');
   await cdp.fillInput('Contoh: Dompet Masa Depan', coupleName);
@@ -243,13 +257,13 @@ export function getTier1Tests() {
       tier: 1,
       feature: 'F2',
       kind: 'browser',
-      description: 'Quick shortcuts (+ Pemasukan, - Pengeluaran, + Catat) and IDR amount presets render on Dashboard/QuickEntrySheet',
+      description: 'Quick shortcuts (+ Masukkan ke Saku, - Pengeluaran, + Catat) and IDR amount presets render on Dashboard/QuickEntrySheet',
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
         await createCoupleInBrowser(cdp, webUrl, 'Pasangan Cepat', 'Raka');
         const body = await cdp.getBodyText();
-        assert(body.includes('+ Pemasukan'), 'Dashboard missing "+ Pemasukan" quick shortcut');
+        assert(body.includes('+ Masukkan ke Saku'), 'Dashboard missing "+ Masukkan ke Saku" quick shortcut');
         assert(body.includes('- Pengeluaran'), 'Dashboard missing "- Pengeluaran" quick shortcut');
         assert(body.includes('+ Catat'), 'Header missing "+ Catat" quick shortcut');
 
@@ -291,14 +305,14 @@ export function getTier1Tests() {
       tier: 1,
       feature: 'F2',
       kind: 'browser',
-      description: '+ Pemasukan quick shortcut + preset amount updates Dashboard monthly income & net balance',
+      description: '+ Masukkan ke Saku quick shortcut + preset amount updates Dashboard income & net balance',
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
         await createCoupleInBrowser(cdp, webUrl, 'Gajian Berdua', 'Raka');
         cdp.clearTrackedRequests();
 
-        await cdp.clickByText('+ Pemasukan');
+        await cdp.clickByText('+ Masukkan ke Saku');
         await cdp.waitForText('500rb');
         await cdp.clickByText('500rb', { exact: true, last: true });
         await cdp.clickByText('Simpan', { exact: true, last: true });
@@ -307,7 +321,7 @@ export function getTier1Tests() {
         const postTx = cdp.requests.find((r) => r.method === 'POST' && r.url.includes('/api/transactions'));
         assert(postTx, 'Expected POST /api/transactions request');
         const parsed = JSON.parse(postTx.postData || '{}');
-        assertEqual(parsed.type, 'income', 'Shortcut + Pemasukan must send type=income');
+        assertEqual(parsed.type, 'income', 'Shortcut + Masukkan ke Saku must send type=income');
         assertEqual(parsed.amount, 500000, 'Preset 500rb must send amount=500000');
       },
     },
@@ -1342,6 +1356,104 @@ export function getTier1Tests() {
         await cdp.waitForText(/Batal/);
         await cdp.clickByText(/^Hapus$|^Ya, Hapus$/i, { last: true });
         await cdp.waitForGoneText('Uji ConfirmModal');
+      },
+    },
+    {
+      id: 'T1-F8-07',
+      tier: 1,
+      feature: 'F8',
+      kind: 'static',
+      description: 'Receipt text parsing remains available without camera UI, plugin, package, or permission',
+      fn: async () => {
+        const appConfig = JSON.parse(await fs.readFile(path.join(PROJECT_ROOT, 'app.json'), 'utf8'));
+        const plugins = appConfig?.expo?.plugins || [];
+        assert(
+          !plugins.some((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === 'expo-camera'),
+          'expo-camera plugin must be removed until OCR is available'
+        );
+        assert(
+          !(appConfig?.expo?.android?.permissions || []).includes('CAMERA'),
+          'CAMERA permission must be removed until OCR is available'
+        );
+
+        const pkg = JSON.parse(await fs.readFile(path.join(PROJECT_ROOT, 'package.json'), 'utf8'));
+        const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+        assert(!allDeps['expo-camera'], 'expo-camera package must be removed until OCR is available');
+
+        const quickEntry = await fs.readFile(path.join(PROJECT_ROOT, 'src/components/QuickEntrySheet.tsx'), 'utf8');
+        assert(quickEntry.includes('testID="receipt-text-input"'), 'Manual receipt-text input must remain available');
+        assert(quickEntry.includes('parseReceiptText(trimmed)'), 'Manual receipt parsing must remain connected');
+        for (const cameraOnly of ['receipt-camera-btn', 'CameraView', 'useCameraPermissions']) {
+          assert(!quickEntry.includes(cameraOnly), `Camera-only code must be removed: ${cameraOnly}`);
+        }
+      },
+    },
+    {
+      id: 'T1-F8-08',
+      tier: 1,
+      feature: 'F8',
+      kind: 'static',
+      description: 'Release remains ad-free with destructive action styling and 44dp minimum buttons',
+      fn: async () => {
+        const pkg = JSON.parse(await fs.readFile(path.join(PROJECT_ROOT, 'package.json'), 'utf8'));
+        const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+        const adPackages = Object.keys(allDeps).filter((name) => /admob|google-mobile-ads/i.test(name));
+        assertEqual(adPackages.length, 0, `Ad SDK packages found: ${adPackages.join(', ')}`);
+
+        const sourceFiles = await listProjectSourceFiles();
+        const adSourceHits = [];
+        for (const file of sourceFiles) {
+          const source = await fs.readFile(file, 'utf8');
+          if (/\b(?:AdMob|GoogleMobileAds|MobileAds|AdBannerView)\b/.test(source)) {
+            adSourceHits.push(path.relative(PROJECT_ROOT, file));
+          }
+        }
+        assertEqual(adSourceHits.length, 0, `Ad integrations found in source: ${adSourceHits.join(', ')}`);
+
+        const settings = await fs.readFile(path.join(PROJECT_ROOT, 'src/screens/SettingsScreen.tsx'), 'utf8');
+        for (const testId of ['settings-logout-btn', 'settings-delete-account-btn']) {
+          const markerIndex = settings.indexOf(`testID="${testId}"`);
+          assert(markerIndex >= 0, `Missing destructive action ${testId}`);
+          const buttonStart = settings.lastIndexOf('<PressableButton', markerIndex);
+          assert(
+            settings.slice(buttonStart, markerIndex).includes('variant="danger"'),
+            `${testId} must use the destructive button variant`
+          );
+        }
+
+        const button = await fs.readFile(path.join(PROJECT_ROOT, 'src/components/PressableButton.tsx'), 'utf8');
+        assert(/minHeight:\s*44\b/.test(button), 'PressableButton must retain a 44dp minimum height');
+      },
+    },
+    {
+      id: 'T1-F8-09',
+      tier: 1,
+      feature: 'F8',
+      kind: 'static',
+      description: 'Wallet-addition labels are clear while existing income data remains intact',
+      fn: async () => {
+        const expectedLabels = [
+          ['src/components/QuickEntrySheet.tsx', '+ Masukkan ke Saku'],
+          ['src/screens/DashboardScreen.tsx', '+ Masukkan ke Saku'],
+          ['src/screens/DashboardScreen.tsx', 'Masuk ke Saku'],
+          ['src/screens/AnalyticsScreen.tsx', 'Masuk ke Saku'],
+          ['src/screens/TransactionsScreen.tsx', 'Masuk ke Saku'],
+          ['src/screens/CategoriesScreen.tsx', 'Masuk ke Saku'],
+          ['src/utils/export.ts', 'Masuk ke Saku'],
+        ];
+        for (const [file, label] of expectedLabels) {
+          const source = await fs.readFile(path.join(PROJECT_ROOT, file), 'utf8');
+          assert(source.includes(label), `${file} missing wallet-addition label "${label}"`);
+          assert(!source.includes('Pemasukan'), `${file} still exposes the ambiguous "Pemasukan" label`);
+        }
+
+        const dashboard = await fs.readFile(path.join(PROJECT_ROOT, 'src/screens/DashboardScreen.tsx'), 'utf8');
+        const quickEntry = await fs.readFile(path.join(PROJECT_ROOT, 'src/components/QuickEntrySheet.tsx'), 'utf8');
+        assert(/btnText:\s*\{[^}]*flexShrink:\s*1/.test(dashboard), 'Dashboard action label must shrink to fit');
+        assert(/segmentText:\s*\{[^}]*flexShrink:\s*1/.test(quickEntry), 'Quick-entry action label must shrink to fit');
+
+        const types = await fs.readFile(path.join(PROJECT_ROOT, 'src/types.ts'), 'utf8');
+        assert(types.includes("export type TransactionType = 'income' | 'expense'"), 'Internal income transaction type must remain unchanged');
       },
     },
   ];

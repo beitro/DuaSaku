@@ -412,7 +412,7 @@ export function getTier2Tests() {
       tier: 2,
       feature: 'F2',
       kind: 'browser',
-      description: 'Stale state resets between editing an existing transaction and opening + Pemasukan shortcut',
+      description: 'Stale state resets between editing an existing transaction and opening + Masukkan ke Saku shortcut',
       fn: async (ctx) => {
         const { cdp, webUrl, apiUrl } = ctx;
         await cdp.setViewport(375, 812, true);
@@ -430,7 +430,7 @@ export function getTier2Tests() {
         await cdp.waitForGoneText('Simpan');
 
         await cdp.clickByText('Ringkas', { exact: true, last: true });
-        await cdp.clickByText('+ Pemasukan');
+        await cdp.clickByText('+ Masukkan ke Saku');
         await cdp.waitForText('Simpan');
 
         const inputVals = await cdp.evalFn(() =>
@@ -1487,7 +1487,7 @@ export function getTier2Tests() {
 
         // Empty month Analitik first
         await cdp.clickByText('Analitik', { exact: true, last: true });
-        await cdp.waitForText(/Pemasukan|Pengeluaran/i);
+        await cdp.waitForText(/Masuk ke Saku|Pengeluaran/i);
         const anaAudit = await cdp.getDomAudit();
         assert(!anaAudit.hasNaN && !anaAudit.hasInfinity && !anaAudit.hasUndefined, 'NaN/Infinity/undefined found in empty Analitik');
 

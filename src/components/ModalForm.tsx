@@ -23,6 +23,7 @@ export interface ModalFormProps {
   children: React.ReactNode;
   onSubmit: () => void | Promise<void>;
   submitLabel?: string;
+  submitVariant?: 'primary' | 'danger';
   cancelLabel?: string;
   submitting?: boolean;
   showCloseButton?: boolean;
@@ -39,6 +40,7 @@ export function ModalForm({
   children,
   onSubmit,
   submitLabel = 'Simpan',
+  submitVariant = 'primary',
   cancelLabel = 'Batal',
   submitting = false,
   showCloseButton = true,
@@ -146,16 +148,11 @@ export function ModalForm({
           styles.backdrop,
           Platform.OS === 'web' ? { minHeight: height } : undefined,
           { opacity: backdropOpacity },
-          keyboardHeight > 0 && styles.backdropKeyboard,
           keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
         ]}
       >
           <ScrollView
-            contentContainerStyle={[
-              styles.modalScroll,
-              keyboardHeight > 0 && styles.modalScrollKeyboard,
-              keyboardHeight > 0 && { paddingBottom: keyboardHeight },
-            ]}
+            contentContainerStyle={styles.modalScroll}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets
@@ -206,7 +203,7 @@ export function ModalForm({
                   <Text style={styles.cancelText}>{cancelLabel}</Text>
                 </PressableButton>
                 <PressableButton
-                  variant="primary"
+                  variant={submitVariant}
                   size="md"
                   onPress={() => {
                     void onSubmit();

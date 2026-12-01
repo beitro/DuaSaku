@@ -30,7 +30,7 @@ export function buildMonthlyTransactionsCsv(
       .slice(0, 10);
     return [
       localIsoDate,
-      tx.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+      tx.type === 'income' ? 'Masuk ke Saku' : 'Pengeluaran',
       tx.categoryName,
       tx.accountName || 'Tanpa Dompet',
       tx.partnerName,
@@ -59,7 +59,7 @@ export function buildMonthlyTransactionsXlsx(
       .slice(0, 10);
     return [
       localIsoDate,
-      tx.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+      tx.type === 'income' ? 'Masuk ke Saku' : 'Pengeluaran',
       sanitizeExcelText(tx.categoryName),
       sanitizeExcelText(tx.accountName || 'Tanpa Dompet'),
       sanitizeExcelText(tx.partnerName),

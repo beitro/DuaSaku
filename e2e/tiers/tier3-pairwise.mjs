@@ -264,7 +264,7 @@ export function getTier3Tests() {
       feature: 'F1',
       features: ['F1', 'F2'],
       kind: 'browser',
-      description: 'F1 × F2: Warm Terracotta/Sage palette differentiates - Pengeluaran vs + Pemasukan shortcuts & sheet segments',
+      description: 'F1 × F2: Warm Terracotta/Sage palette differentiates - Pengeluaran vs + Masukkan ke Saku shortcuts & sheet segments',
       fn: async (ctx) => {
         const { cdp, webUrl } = ctx;
         await cdp.setViewport(375, 812, true);
@@ -282,7 +282,7 @@ export function getTier3Tests() {
             return null;
           };
           return {
-            inBg: findBg('+ Pemasukan'),
+            inBg: findBg('+ Masukkan ke Saku'),
             outBg: findBg('- Pengeluaran'),
           };
         });

@@ -38,7 +38,7 @@ const VARIANT_STYLES: Record<Variant, ViewStyle> = {
   primary: { backgroundColor: COLORS.terracottaBtn },
   secondary: { backgroundColor: COLORS.sageBtn },
   ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: COLORS.terracottaBtn },
+  danger: { backgroundColor: COLORS.dangerBtn },
 };
 
 export const VARIANT_TEXT: Record<Variant, TextStyle> = {

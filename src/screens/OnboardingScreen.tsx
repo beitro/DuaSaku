@@ -260,7 +260,7 @@ export function OnboardingScreen(): React.JSX.Element {
           contentContainerStyle={[
             styles.scrollContent,
             step === 'welcome' && styles.welcomeScrollContent,
-            keyboardHeight > 0 && { paddingBottom: keyboardHeight + SPACING.xxl + 24 },
+            keyboardHeight > 0 && { paddingBottom: SPACING.lg },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"

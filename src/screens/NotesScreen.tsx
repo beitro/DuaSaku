@@ -254,15 +254,11 @@ export function NotesScreen(): React.JSX.Element {
             style={[
               styles.modalBackdrop,
               Platform.OS === 'web' ? { minHeight: height } : undefined,
-              keyboardHeight > 0 && styles.backdropKeyboard,
               keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
             ]}
           >
             <ScrollView
-              contentContainerStyle={[
-                styles.modalScroll,
-                keyboardHeight > 0 && styles.modalScrollKeyboard,
-              ]}
+              contentContainerStyle={styles.modalScroll}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               style={{

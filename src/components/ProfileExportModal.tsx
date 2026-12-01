@@ -100,15 +100,11 @@ export function ProfileExportModal({
         style={[
           styles.backdrop,
           Platform.OS === 'web' ? { minHeight: height } : undefined,
-          keyboardHeight > 0 && styles.backdropKeyboard,
           keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
         ]}
       >
         <ScrollView
-          contentContainerStyle={[
-            styles.scroll,
-            keyboardHeight > 0 && styles.scrollKeyboard,
-          ]}
+          contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           style={{

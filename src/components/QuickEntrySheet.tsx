@@ -36,7 +36,6 @@ import {
 import { parseReceiptLocally } from '../utils/receiptParser';
 import { CalculatorKeypad } from './CalculatorKeypad';
 import { ModalForm } from './ModalForm';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 
 export function QuickEntrySheet(): React.JSX.Element | null {
   const {
@@ -71,7 +70,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
   const [showReceiptBox, setShowReceiptBox] = useState(false);
   const [receiptText, setReceiptText] = useState('');
   const [parsingReceipt, setParsingReceipt] = useState(false);
-  const [showCamera, setShowCamera] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryIcon, setNewCategoryIcon] = useState('✨');
@@ -79,8 +77,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
   const [newCategoryTarget, setNewCategoryTarget] = useState('');
   const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
   const [creatingCategory, setCreatingCategory] = useState(false);
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const cameraRef = useRef<any>(null);
   const prevOpenRef = useRef(false);
   const prevQuickEntryRef = useRef(quickEntry);
   const reduceMotion = useReduceMotion();
@@ -409,7 +405,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
           styles.backdrop,
           Platform.OS === 'web' ? { minHeight: height } : undefined,
           { opacity: backdropOpacity },
-          keyboardHeight > 0 && styles.backdropKeyboard,
           keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
         ]}
       >
@@ -464,7 +459,7 @@ export function QuickEntrySheet(): React.JSX.Element | null {
                 testID="quick-entry-type-income"
               >
                 <Text style={[styles.segmentText, type === 'income' && styles.segmentTextActive]}>
-                  + Pemasukan
+                  + Masukkan ke Saku
                 </Text>
               </TouchableOpacity>
             </View>
@@ -515,7 +510,7 @@ export function QuickEntrySheet(): React.JSX.Element | null {
                   testID="toggle-receipt-btn"
                 >
                   <Text style={[styles.toolPillText, showReceiptBox && styles.toolPillTextActive]}>
-                    📄 Scan Struk
+                    📄 Teks Struk
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -548,19 +543,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
                 <Text style={styles.receiptHint}>
                   Tempel teks struk belanja/e-wallet untuk isi nominal, merchant & kategori otomatis:
                 </Text>
-                <TouchableOpacity
-                  style={styles.receiptParseBtn}
-                  onPress={async () => {
-                    if (!cameraPermission?.granted) {
-                      const res = await requestCameraPermission();
-                      if (!res.granted) return;
-                    }
-                    setShowCamera(true);
-                  }}
-                  testID="receipt-camera-btn"
-                >
-                  <Text style={styles.receiptParseBtnText}>📷 Ambil Foto Struk</Text>
-                </TouchableOpacity>
                 <TextInput
                   style={styles.receiptInput}
                   multiline
@@ -798,39 +780,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
         )}
       </ModalForm>
     )}
-    {showCamera && (
-      <Modal visible transparent animationType="slide">
-        <View style={{ flex: 1, backgroundColor: '#000' }}>
-          <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back" />
-          <View style={{ position: 'absolute', bottom: 40, alignSelf: 'center' }}>
-            <TouchableOpacity
-              style={styles.receiptParseBtn}
-              onPress={async () => {
-                try {
-                  const photo = await cameraRef.current?.takePictureAsync();
-                  if (photo?.uri) {
-                    setShowCamera(false);
-                    setReceiptText(`[Foto diambil: ${photo.uri}] — OCR belum terpasang, tempel teks struk manual.`);
-                  }
-                } catch {
-                  setShowCamera(false);
-                }
-              }}
-              testID="camera-capture-btn"
-            >
-              <Text style={styles.receiptParseBtnText}>Ambil Foto</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.receiptParseBtn}
-              onPress={() => setShowCamera(false)}
-              testID="camera-close-btn"
-            >
-              <Text style={styles.receiptParseBtnText}>Tutup</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-    )}
   </>
   );
 }
@@ -903,6 +852,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.textSecondary,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   segmentTextActive: {
     color: COLORS.white,

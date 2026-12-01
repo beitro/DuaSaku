@@ -190,6 +190,14 @@ export function SettingsScreen(): React.JSX.Element {
     }
   };
 
+  const handleOpenPrivacyPolicy = async () => {
+    try {
+      await Linking.openURL('https://duasaku-api.vercel.app/privacy');
+    } catch {
+      showError('Kebijakan Privasi tidak dapat dibuka. Coba lagi beberapa saat.');
+    }
+  };
+
   const cycleCurrency = () => {
     const order: UserPreferences['currency'][] = ['IDR', 'USD', 'SGD'];
     const next = order[(order.indexOf(prefs.currency) + 1) % order.length];
@@ -216,7 +224,19 @@ export function SettingsScreen(): React.JSX.Element {
         {/* 1. Profil & Ruang Pasangan */}
         <View style={styles.card}>
           <View style={styles.profileRow}>
-            <View style={[styles.avatar, { backgroundColor: me?.avatarColor ?? COLORS.terracotta }]}>
+            <View
+              style={[
+                styles.avatar,
+                {
+                  backgroundColor:
+                    me?.avatarColor === '#5B8260'
+                      ? COLORS.sageBtn
+                      : me?.avatarColor === '#C86446'
+                        ? COLORS.terracottaBtn
+                        : (me?.avatarColor ?? COLORS.terracottaBtn),
+                },
+              ]}
+            >
               <Text style={styles.avatarText}>{(me?.name ?? 'D').slice(0, 1).toUpperCase()}</Text>
             </View>
             <View style={styles.flex1}>
@@ -583,7 +603,7 @@ export function SettingsScreen(): React.JSX.Element {
           variant="secondary"
           size="sm"
           testID="settings-privacy-policy-btn"
-          onPress={() => Linking.openURL('https://duasaku-api.vercel.app/privacy')}
+          onPress={handleOpenPrivacyPolicy}
         >
           Buka Kebijakan Privasi
         </PressableButton>
@@ -593,6 +613,7 @@ export function SettingsScreen(): React.JSX.Element {
         visible={deleteAccountModalOpen}
         title="Hapus Akun Permanen?"
         submitLabel="Hapus Akun"
+        submitVariant="danger"
         onSubmit={handleDeleteAccount}
         onClose={() => {
           setDeleteAccountModalOpen(false);

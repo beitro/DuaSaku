@@ -201,7 +201,7 @@ export function CategoriesScreen(): React.JSX.Element {
               </View>
 
               <View style={styles.statsRow}>
-                <Text style={styles.incomeStat}>Masuk: {formatRp(stat.income)}</Text>
+                <Text style={styles.incomeStat}>Masuk ke Saku: {formatRp(stat.income)}</Text>
                 <Text style={styles.spentStat}>Terpakai: {formatRp(stat.spent)}</Text>
               </View>
 

@@ -73,7 +73,7 @@ export function TransactionsScreen(): React.JSX.Element {
         subtitle={
           <HeroStatRow
             items={[
-              { label: 'Masuk', value: formatRp(monthTotals.income), tone: 'income' },
+              { label: 'Masuk ke Saku', value: formatRp(monthTotals.income), tone: 'income' },
               { label: 'Keluar', value: formatRp(monthTotals.expense), tone: 'expense' },
             ]}
           />
@@ -171,7 +171,7 @@ export function TransactionsScreen(): React.JSX.Element {
           options={[
             { value: 'all', label: 'Semua Tipe' },
             { value: 'expense', label: 'Pengeluaran' },
-            { value: 'income', label: 'Pemasukan' },
+            { value: 'income', label: 'Masuk ke Saku' },
           ]}
           selected={typeFilter}
           onSelect={setTypeFilter}

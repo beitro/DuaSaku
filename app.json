@@ -6,18 +6,16 @@
     "scheme": "duasaku",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF6F0",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF6F0"
+    },
     "plugins": [
       "./plugins/withAppShortcuts.js",
       "./plugins/withMinimalAndroidManifest.js",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Digunakan untuk memotret struk agar teks dapat dipindai.",
-          "microphonePermission": "Tidak digunakan oleh DuaSaku.",
-          "recordAudioAndroid": false
-        }
-      ],
       [
         "expo-build-properties",
         {
@@ -32,14 +30,14 @@
     "android": {
       "package": "com.duasaku.couplefinance",
       "versionCode": 1,
+      "backgroundColor": "#FAF6F0",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FAF6F0"
       },
       "permissions": [
         "INTERNET",
-        "ACCESS_NETWORK_STATE",
-        "CAMERA"
+        "ACCESS_NETWORK_STATE"
       ]
     },
     "extra": {

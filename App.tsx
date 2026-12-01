@@ -299,14 +299,6 @@ function AppContent(): React.JSX.Element {
             >
               <Text style={styles.addTxBtnText}>➕ Catat</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.logoutBtn}
-              onPress={handleLogoutPress}
-              accessibilityRole="button"
-              testID="header-logout-btn"
-            >
-              <Text style={styles.logoutBtnText}>🔒 Keluar</Text>
-            </TouchableOpacity>
           </View>
         </View>
 
