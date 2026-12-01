@@ -3,16 +3,10 @@
     "name": "DuaSaku — Keuangan Pasangan",
     "slug": "duasaku",
     "version": "1.0.0",
-    "versionCode": 1,
     "scheme": "duasaku",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FAF6F0"
-    },
     "plugins": [
       "./plugins/withAppShortcuts.js",
       "./plugins/withMinimalAndroidManifest.js",
@@ -28,9 +22,9 @@
         "expo-build-properties",
         {
           "android": {
-            "compileSdkVersion": 36,
+            "compileSdkVersion": 37,
             "targetSdkVersion": 36,
-            "buildToolsVersion": "36.0.0"
+            "buildToolsVersion": "37.0.0"
           }
         }
       ]
