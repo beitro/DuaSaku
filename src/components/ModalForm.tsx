@@ -154,9 +154,11 @@ export function ModalForm({
             contentContainerStyle={[
               styles.modalScroll,
               keyboardHeight > 0 && styles.modalScrollKeyboard,
+              keyboardHeight > 0 && { paddingBottom: keyboardHeight },
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
             showsVerticalScrollIndicator={false}
             style={{
               maxHeight:

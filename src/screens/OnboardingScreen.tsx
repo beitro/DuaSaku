@@ -251,10 +251,12 @@ export function OnboardingScreen(): React.JSX.Element {
           contentContainerStyle={[
             styles.scrollContent,
             step === 'welcome' && styles.welcomeScrollContent,
-            keyboardHeight > 0 && { paddingBottom: keyboardHeight + SPACING.lg },
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + SPACING.xxl },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}
         >
           <FeedbackBanner feedback={feedback} onDismiss={clearFeedback} />
 

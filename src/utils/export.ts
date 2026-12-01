@@ -104,7 +104,6 @@ export async function triggerExportDownload(
   file.writeSync(content);
   await Share.share({
     title: filename,
-    message: content,
     url: file.uri,
   });
 }

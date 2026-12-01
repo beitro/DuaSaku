@@ -409,27 +409,16 @@ export function SettingsScreen(): React.JSX.Element {
 
           <View style={styles.divider} />
 
-          <View style={styles.exportRow}>
-            <PressableButton
-              variant="secondary"
-              size="sm"
-              disabled={loading}
-              testID="settings-export-csv-btn"
-              onPress={() => exportMonthlyReport('csv')}
-              style={styles.flex1}
-            >
-              Ekspor CSV ({formatMonthLabel(selectedMonth)})
-            </PressableButton>
-            <PressableButton
-              variant="ghost"
-              size="sm"
-              disabled={loading}
-              testID="settings-export-json-btn"
-              onPress={() => exportMonthlyReport('json')}
-            >
-              JSON
-            </PressableButton>
-          </View>
+          <PressableButton
+            variant="secondary"
+            size="sm"
+            disabled={loading}
+            testID="settings-export-excel-btn"
+            onPress={() => exportMonthlyReport('csv')}
+            style={styles.flex1}
+          >
+            Ekspor Excel ({formatMonthLabel(selectedMonth)})
+          </PressableButton>
         </View>
 
         {/* 6. Tentang & Keluar */}

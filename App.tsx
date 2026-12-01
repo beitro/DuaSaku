@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   BackHandler,
+  Image,
   Linking,
   ScrollView,
   StyleSheet,
@@ -45,6 +46,63 @@ const MONTHLY_TABS = new Set<TabKey>([
   'analytics',
   'budgets',
 ]);
+
+function LoadingSplash(): React.JSX.Element {
+  const reduceMotion = useReduceMotion();
+  const scaleAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0.6)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const entrance = Animated.parallel([
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      reduceMotion
+        ? Animated.timing(scaleAnim, { toValue: 1, duration: 120, useNativeDriver: true })
+        : Animated.spring(scaleAnim, { toValue: 1, ...MOTION.easing.springFluid }),
+    ]);
+    entrance.start();
+
+    if (!reduceMotion) {
+      const pulse = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, { toValue: 1.15, duration: 800, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+        ]),
+      );
+      pulse.start();
+      return () => pulse.stop();
+    }
+    return undefined;
+  }, [reduceMotion, opacityAnim, scaleAnim, pulseAnim]);
+
+  return (
+    <View style={styles.splash}>
+      <Animated.View
+        style={{
+          opacity: opacityAnim,
+          transform: [{ scale: scaleAnim }],
+        }}
+      >
+        <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+          <Image
+            source={require('./assets/logo.png')}
+            style={styles.splashLogo}
+            resizeMode="contain"
+            accessibilityLabel="Logo DuaSaku"
+          />
+        </Animated.View>
+      </Animated.View>
+      <Animated.Text style={[styles.splashText, { opacity: opacityAnim }]}>
+        Memuat ruang keuangan...
+      </Animated.Text>
+      <ActivityIndicator size="small" color={COLORS.terracotta} style={{ marginTop: SPACING.md }} />
+    </View>
+  );
+}
 
 function AppContent(): React.JSX.Element {
   const {
@@ -157,10 +215,7 @@ function AppContent(): React.JSX.Element {
     return (
       <AppFrame>
         <StatusBar style="dark" />
-        <View style={styles.splash}>
-          <ActivityIndicator size="large" color={COLORS.terracotta} />
-          <Text style={styles.splashText}>Memuat ruang keuangan...</Text>
-        </View>
+        <LoadingSplash />
       </AppFrame>
     );
   }
@@ -242,14 +297,6 @@ function AppContent(): React.JSX.Element {
           </View>
 
           <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.addTxBtn}
-              onPress={() => setActiveTab('settings')}
-              accessibilityRole="button"
-              testID="header-settings-btn"
-            >
-              <Text style={styles.addTxBtnText}>⚙️</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={styles.addTxBtn}
               onPress={() => openNewTransaction('expense')}
@@ -388,6 +435,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.md,
     padding: SPACING.xl,
+  },
+  splashLogo: {
+    width: 96,
+    height: 96,
   },
   splashText: {
     fontSize: 14,
