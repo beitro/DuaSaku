@@ -1,0 +1,29 @@
+Nama aplikasi:
+DuaSaku — Keuangan Pasangan
+
+Deskripsi singkat:
+Kelola pemasukan, pengeluaran, anggaran, dan dompet bersama pasangan.
+
+Deskripsi lengkap:
+DuaSaku membantu pasangan mengelola keuangan pribadi dan bersama dalam satu ruang yang aman dan mudah digunakan.
+
+Fitur utama:
+• Catat pemasukan dan pengeluaran
+• Pisahkan dompet pribadi dan bersama
+• Pantau anggaran bulanan
+• Kelola kategori dan tagihan berulang
+• Catat utang, piutang, serta transfer antar dompet
+• Ekspor laporan bulanan ke Excel
+• Sinkronkan data pasangan antar perangkat
+
+Kebijakan Privasi:
+https://duasaku-api.vercel.app/privacy
+
+Halaman penghapusan akun:
+https://duasaku-api.vercel.app/delete-account
+
+Kategori:
+Keuangan
+
+Kontak dukungan:
+dripperize@gmail.com

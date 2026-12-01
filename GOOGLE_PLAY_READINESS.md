@@ -3,14 +3,19 @@
 ## Status Ringkas
 App: DuaSaku (com.duasaku.couplefinance), version 1.0.0 (versionCode 1), Expo SDK 58, AAB via EAS production profile.
 
-## Bloker (harus selesai sebelum submit)
-- [ ] Privacy Policy URL publik (`https://duasaku-api.vercel.app/privacy`) — deploy dan verifikasi di production.
-- [ ] Account Deletion (wajib Google Play): endpoint backend `DELETE /api/auth/account` & `POST /api/auth/delete-account`, halaman web `vercel-public/delete-account.html`, dan tombol **Hapus Akun** di UI Settings sudah dibuat; deploy dan verifikasi.
+## Status implementasi
+- [x] Privacy Policy URL publik (`https://duasaku-api.vercel.app/privacy`) — deployed dan terverifikasi.
+- [x] Account Deletion (wajib Google Play): endpoint backend `DELETE /api/auth/account` & `POST /api/auth/delete-account`, halaman web `vercel-public/delete-account.html`, dan tombol **Hapus Akun** di UI Settings sudah dibuat.
 - [x] Hapus cleartext traffic (plugin withCleartextTraffic dihapus dari app.json).
-- [ ] Keystore Android (eas credentials --platform android).
-- [ ] Login Expo (eas login, owner beitro).
+- [x] AAB production diperoleh dari EAS, build FINISHED, commit terverifikasi.
+- [x] Target SDK 36 / compile SDK 37 dikonfigurasi dan manifest prebuild terverifikasi.
+- [x] Asset listing dasar dibuat: icon 512x512, feature graphic 1024x500, teks listing.
+
+## Bloker Play Console / akun pemilik
+- [ ] Keystore Android dan signing dibuat/diperiksa lewat Play App Signing.
+- [x] Login Expo terverifikasi untuk akun owner beitro.
 - [ ] Google Play service account key (google-play-key.json) untuk eas submit.
-- [ ] Asset store listing: icon 512x512, feature graphic 1024x500, min 2 screenshot.
+- [ ] Screenshot ponsel minimal dua belum tersedia dari perangkat nyata.
 - [ ] Content rating questionnaire di Play Console.
 - [ ] Data safety form (kamera, jaringan, penyimpanan).
 - [ ] Target audience & content declarations.
