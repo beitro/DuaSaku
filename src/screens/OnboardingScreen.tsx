@@ -48,8 +48,15 @@ export function OnboardingScreen(): React.JSX.Element {
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const registerOtpRef = useRef<any>(null);
   const forgotOtpRef = useRef<any>(null);
+
+  const scrollToFocusedBottom = () => {
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 140);
+  };
 
   const goToStep = (next: FlowStep) => {
     setStep(next);
@@ -248,11 +255,12 @@ export function OnboardingScreen(): React.JSX.Element {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
+          ref={scrollViewRef}
           style={{ flex: 1 }}
           contentContainerStyle={[
             styles.scrollContent,
             step === 'welcome' && styles.welcomeScrollContent,
-            keyboardHeight > 0 && { paddingBottom: keyboardHeight + SPACING.xxl },
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + SPACING.xxl + 24 },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -413,12 +421,14 @@ export function OnboardingScreen(): React.JSX.Element {
                     placeholder="Masukkan password akunmu"
                     placeholderTextColor={COLORS.textPlaceholder}
                     returnKeyType="done"
+                    onFocus={scrollToFocusedBottom}
                     onSubmitEditing={handleLoginSubmit}
                     testID="login-password-input"
                   />
                   <PressableButton
                     variant="ghost"
                     size="sm"
+                    style={styles.showPwdBtn}
                     onPress={() => setShowPassword((prev) => !prev)}
                     testID="onboarding-toggle-password"
                   >
@@ -564,12 +574,14 @@ export function OnboardingScreen(): React.JSX.Element {
                     placeholder="Minimal 6 karakter"
                     placeholderTextColor={COLORS.textPlaceholder}
                     returnKeyType="done"
+                    onFocus={scrollToFocusedBottom}
                     onSubmitEditing={handleRegisterAccountNext}
                     testID="register-password-input"
                   />
                   <PressableButton
                     variant="ghost"
                     size="sm"
+                    style={styles.showPwdBtn}
                     onPress={() => setShowPassword((prev) => !prev)}
                     testID="onboarding-toggle-password"
                   >
@@ -835,12 +847,14 @@ export function OnboardingScreen(): React.JSX.Element {
                     placeholder="Minimal 6 karakter"
                     placeholderTextColor={COLORS.textPlaceholder}
                     returnKeyType="done"
+                    onFocus={scrollToFocusedBottom}
                     onSubmitEditing={handleResetPasswordSubmit}
                     testID="forgot-new-password-input"
                   />
                   <PressableButton
                     variant="ghost"
                     size="sm"
+                    style={styles.showPwdBtn}
                     onPress={() => setShowPassword((prev) => !prev)}
                     testID="onboarding-toggle-password"
                   >
@@ -1098,10 +1112,10 @@ const styles = StyleSheet.create({
   },
   showPwdBtn: {
     position: 'absolute',
-    right: SPACING.sm + 2,
-    top: 11,
+    right: SPACING.xs,
+    top: 2,
     paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
+    paddingVertical: 0,
   },
   showPwdText: {
     fontSize: 12,

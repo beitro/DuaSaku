@@ -311,6 +311,13 @@ export const duaSakuApi = {
       body: { email, password },
     }),
 
+  deleteUserAccount: (token: string, payload: { password: string; deleteCoupleData: boolean }) =>
+    request<{ ok: boolean; deletedScope: 'partner' | 'couple'; message: string }>('/api/auth/account', {
+      token,
+      method: 'DELETE',
+      body: payload,
+    }),
+
   createCouple: (coupleName: string, partnerName: string) =>
     request<AuthResponse>('/api/couples/create', {
       method: 'POST',

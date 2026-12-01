@@ -77,7 +77,7 @@ export function ProfileExportModal({
     }
   };
 
-  const handleExport = async (format: 'csv' | 'json') => {
+  const handleExport = async (format: 'xlsx' | 'csv' | 'json') => {
     setFormError(null);
     try {
       await exportMonthlyReport(format);
@@ -179,12 +179,12 @@ export function ProfileExportModal({
 
             <TouchableOpacity
               style={[styles.exportBtn, styles.exportCsvBtn, loading && styles.btnDisabled]}
-              onPress={() => handleExport('csv')}
+              onPress={() => handleExport('xlsx')}
               disabled={loading}
               accessibilityRole="button"
               testID="export-excel-btn"
             >
-              <Text style={styles.exportCsvText}>Ekspor Excel</Text>
+              <Text style={styles.exportCsvText}>Ekspor Excel (.xlsx)</Text>
             </TouchableOpacity>
 
             <View style={styles.divider} />

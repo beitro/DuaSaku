@@ -1,18 +1,14 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
-  Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { useDuaSaku } from '../context/DuaSakuContext';
-import { useKeyboardHeight } from '../hooks/useKeyboardVisible';
+import { ModalForm } from './ModalForm';
 import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
 import type { RecurringFrequency, TransactionType } from '../types';
 import { formatRp, parseIdrInput, toLocalDateInput } from '../utils/format';
@@ -35,8 +31,6 @@ export function RecurringBillsPanel(): React.JSX.Element {
     requestConfirm,
     showError,
   } = useDuaSaku();
-  const { height } = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [title, setTitle] = useState('');
@@ -164,118 +158,74 @@ export function RecurringBillsPanel(): React.JSX.Element {
         ))
       )}
 
-      <Modal
+      <ModalForm
         visible={modalVisible}
-        transparent
-        animationType={Platform.OS === 'web' ? 'none' : 'slide'}
-        onRequestClose={() => setModalVisible(false)}
+        onClose={() => setModalVisible(false)}
+        title="Tambah Tagihan Berulang"
+        onSubmit={handleSave}
+        submitting={submitting}
+        submitTestID="recurring-save-btn"
       >
-        <View
-          style={[
-            styles.backdrop,
-            Platform.OS === 'web' ? { minHeight: height } : undefined,
-            keyboardHeight > 0 && styles.backdropKeyboard,
-            keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
-          ]}
-        >
-          <ScrollView
-            contentContainerStyle={[
-              styles.modalScroll,
-              keyboardHeight > 0 && styles.modalScrollKeyboard,
-            ]}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            style={{
-              maxHeight:
-                keyboardHeight > 0
-                  ? Math.max(180, height - keyboardHeight - SPACING.lg * 2)
-                  : undefined,
-            }}
-          >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Tambah Tagihan Berulang</Text>
+        <Text style={styles.label}>Nama Tagihan / Jadwal</Text>
+        <TextInput
+          style={styles.input}
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Contoh: WiFi Biznet / Listrik PLN"
+          placeholderTextColor={COLORS.textPlaceholder}
+          testID="recurring-title-input"
+        />
 
-            <Text style={styles.label}>Nama Tagihan / Jadwal</Text>
-            <TextInput
-              style={styles.input}
-              value={title}
-              onChangeText={setTitle}
-              placeholder="Contoh: WiFi Biznet / Listrik PLN"
-              placeholderTextColor={COLORS.textPlaceholder}
-              testID="recurring-title-input"
-            />
+        <Text style={styles.label}>Nominal (Rp)</Text>
+        <TextInput
+          style={styles.input}
+          keyboardType="numeric"
+          value={amountInput}
+          onChangeText={setAmountInput}
+          placeholder="Contoh: 350000"
+          placeholderTextColor={COLORS.textPlaceholder}
+          testID="recurring-amount-input"
+        />
 
-            <Text style={styles.label}>Nominal (Rp)</Text>
-            <TextInput
-              style={styles.input}
-              keyboardType="numeric"
-              value={amountInput}
-              onChangeText={setAmountInput}
-              placeholder="Contoh: 350000"
-              placeholderTextColor={COLORS.textPlaceholder}
-              testID="recurring-amount-input"
-            />
-
-            <Text style={styles.label}>Frekuensi</Text>
-            <View style={styles.rowGap}>
-              {(['weekly', 'monthly', 'yearly'] as const).map((f) => (
-                <TouchableOpacity
-                  key={f}
-                  style={[styles.chip, frequency === f && styles.chipActive]}
-                  onPress={() => setFrequency(f)}
-                >
-                  <Text style={[styles.chipText, frequency === f && styles.chipTextActive]}>
-                    {FREQ_LABEL[f]}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.label}>Kategori</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.md }}>
-              {categories.map((cat) => (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.chip, categoryId === cat.id && styles.chipActive]}
-                  onPress={() => setCategoryId(cat.id)}
-                >
-                  <Text style={[styles.chipText, categoryId === cat.id && styles.chipTextActive]}>
-                    {cat.icon} {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <Text style={styles.label}>Jatuh Tempo Berikutnya (YYYY-MM-DD)</Text>
-            <TextInput
-              style={styles.input}
-              value={nextDueDate}
-              onChangeText={setNextDueDate}
-              placeholder="2026-11-25"
-              placeholderTextColor={COLORS.textPlaceholder}
-            />
-
-            <View style={styles.footerRow}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
-                <Text style={styles.cancelBtnText}>Batal</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.saveBtn}
-                onPress={handleSave}
-                disabled={submitting}
-                testID="recurring-save-btn"
-              >
-                {submitting ? (
-                  <ActivityIndicator color={COLORS.white} />
-                ) : (
-                  <Text style={styles.saveBtnText}>Simpan</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-          </ScrollView>
+        <Text style={styles.label}>Frekuensi</Text>
+        <View style={styles.rowGap}>
+          {(['weekly', 'monthly', 'yearly'] as const).map((f) => (
+            <TouchableOpacity
+              key={f}
+              style={[styles.chip, frequency === f && styles.chipActive]}
+              onPress={() => setFrequency(f)}
+            >
+              <Text style={[styles.chipText, frequency === f && styles.chipTextActive]}>
+                {FREQ_LABEL[f]}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
-      </Modal>
+
+        <Text style={styles.label}>Kategori</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.md }}>
+          {categories.map((cat) => (
+            <TouchableOpacity
+              key={cat.id}
+              style={[styles.chip, categoryId === cat.id && styles.chipActive]}
+              onPress={() => setCategoryId(cat.id)}
+            >
+              <Text style={[styles.chipText, categoryId === cat.id && styles.chipTextActive]}>
+                {cat.icon} {cat.name}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        <Text style={styles.label}>Jatuh Tempo Berikutnya (YYYY-MM-DD)</Text>
+        <TextInput
+          style={styles.input}
+          value={nextDueDate}
+          onChangeText={setNextDueDate}
+          placeholder="2026-11-25"
+          placeholderTextColor={COLORS.textPlaceholder}
+        />
+      </ModalForm>
     </View>
   );
 }
@@ -395,38 +345,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  backdrop: {
-    flex: 1,
-    backgroundColor: COLORS.backdrop,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: SPACING.lg,
-  },
-  backdropKeyboard: {
-    justifyContent: 'flex-start',
-  },
-  modalScroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  modalScrollKeyboard: {
-    justifyContent: 'flex-start',
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 440,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.xl,
-    padding: SPACING.xl,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.md,
-  },
   label: {
     fontSize: 12,
     fontWeight: '700',
@@ -446,6 +364,7 @@ const styles = StyleSheet.create({
   },
   rowGap: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.xs + 2,
     marginBottom: SPACING.md,
   },
@@ -469,28 +388,5 @@ const styles = StyleSheet.create({
   },
   chipTextActive: {
     color: COLORS.textOnDark,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: SPACING.md,
-  },
-  cancelBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  cancelBtnText: {
-    color: COLORS.textMuted,
-    fontWeight: '700',
-  },
-  saveBtn: {
-    backgroundColor: COLORS.terracottaBtn,
-    borderRadius: RADII.md,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-  },
-  saveBtnText: {
-    color: COLORS.white,
-    fontWeight: '800',
   },
 });

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kebijakan Privasi — DuaSaku</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #FAF6F0; color: #2C211B; line-height: 1.6; max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { color: #2C211B; margin-bottom: 4px; }
+    h2 { color: #C86446; margin-top: 28px; font-size: 1.15rem; }
+    .meta { color: #75655B; font-size: 0.9rem; margin-bottom: 24px; }
+    .card { background: #FFFFFF; border: 1px solid #E8DFD5; border-radius: 12px; padding: 20px 24px; margin-top: 16px; }
+    a { color: #C86446; }
+  </style>
+</head>
+<body>
+  <h1>Kebijakan Privasi DuaSaku</h1>
+  <p class="meta">Terakhir diperbarui: 1 Desember 2026 &middot; Aplikasi: DuaSaku (com.duasaku.couplefinance)</p>
+
+  <div class="card">
+    <p>DuaSaku menghormati privasi Anda dan pasangan Anda. Dokumen ini menjelaskan data apa yang dikumpulkan, bagaimana data digunakan, disimpan, dan bagaimana Anda dapat menghapus akun serta data Anda secara permanen.</p>
+
+    <h2>1. Data yang Kami Kumpulkan</h2>
+    <ul>
+      <li><strong>Data Akun &amp; Profil:</strong> Nama tampilan, alamat email, kata sandi terenkripsi (scrypt hash), serta kode ruang pasangan.</li>
+      <li><strong>Data Keuangan Pasangan:</strong> Catatan pemasukan, pengeluaran, akun/dompet, anggaran bulanan, tagihan berulang, utang/piutang, catatan bersama, dan preset transaksi yang Anda buat di aplikasi.</li>
+      <li><strong>Izin Kamera (Opsional):</strong> Hanya diakses ketika Anda memilih fitur pindai struk. Gambar diproses untuk membaca teks transaksi dan tidak dijual atau dibagikan ke pihak ketiga untuk iklan.</li>
+      <li><strong>Data Teknis:</strong> Log server standar (status permintaan dan waktu) untuk menjaga keandalan layanan.</li>
+    </ul>
+
+    <h2>2. Penggunaan Data</h2>
+    <p>Data digunakan semata-mata untuk menyediakan fitur pencatatan keuangan bersama pasangan, sinkronisasi antar perangkat dalam satu ruang pasangan, autentikasi akun, serta verifikasi OTP (reset kata sandi/registrasi). Kami <strong>tidak menjual</strong>, menyewakan, atau menggunakan data keuangan Anda untuk iklan bertarget.</p>
+
+    <h2>3. Penyimpanan &amp; Keamanan</h2>
+    <p>Semua komunikasi antara aplikasi DuaSaku dan server API (<code>https://duasaku-api.vercel.app</code>) dienkripsi menggunakan HTTPS/TLS. Kata sandi disimpan dalam bentuk hash kriptografis dan tidak pernah disimpan dalam teks biasa.</p>
+
+    <h2>4. Hak Penghapusan Akun &amp; Data</h2>
+    <p>Anda berhak menghapus akun dan data Anda kapan saja melalui:</p>
+    <ul>
+      <li>Menu <strong>Pengaturan &gt; Hapus Akun</strong> di dalam aplikasi DuaSaku (atau endpoint API <code>DELETE /api/auth/account</code>).</li>
+      <li>Halaman web resmi penghapusan akun: <a href="/delete-account">https://duasaku-api.vercel.app/delete-account</a>.</li>
+    </ul>
+    <p>Saat akun dihapus, seluruh data pribadi dan transaksi milik akun tersebut (atau seluruh ruang pasangan jika Anda adalah satu-satunya anggota) dihapus permanen dari database kami.</p>
+
+    <h2>5. Retensi Data</h2>
+    <p>Data disimpan selama akun Anda aktif. Setelah permintaan penghapusan akun dikonfirmasi, data segera dihapus dari database produksi tanpa periode retensi tersembunyi.</p>
+
+    <h2>6. Kontak</h2>
+    <p>Jika ada pertanyaan mengenai privasi atau permintaan data, silakan hubungi pengembang melalui email: <a href="mailto:dripperize@gmail.com">dripperize@gmail.com</a>.</p>
+  </div>
+</body>
+</html>

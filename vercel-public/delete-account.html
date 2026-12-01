@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hapus Akun &amp; Data — DuaSaku</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #FAF6F0; color: #2C211B; line-height: 1.6; max-width: 620px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin-bottom: 6px; }
+    .card { background: #FFFFFF; border: 1px solid #E8DFD5; border-radius: 12px; padding: 24px; margin-top: 20px; }
+    label { display: block; font-weight: 600; margin-top: 14px; font-size: 0.92rem; }
+    input[type="email"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px 12px; margin-top: 6px; border: 1px solid #D5C9BC; border-radius: 8px; font-size: 1rem; }
+    .checkbox-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; font-size: 0.9rem; }
+    button { margin-top: 20px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #B83B2B; color: #FFFFFF; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status { margin-top: 16px; padding: 12px; border-radius: 8px; font-size: 0.92rem; display: none; }
+    .status.ok { display: block; background: #E9F5EC; color: #255C34; border: 1px solid #B8DFC2; }
+    .status.err { display: block; background: #FDECEA; color: #8A1F17; border: 1px solid #F5C2BE; }
+    a { color: #C86446; }
+  </style>
+</head>
+<body>
+  <h1>Penghapusan Akun DuaSaku</h1>
+  <p>Halaman ini disediakan sesuai kebijakan Google Play agar pengguna DuaSaku dapat menghapus akun dan data pribadi secara permanen kapan saja.</p>
+
+  <div class="card">
+    <h2>Apa yang Akan Dihapus?</h2>
+    <ul>
+      <li>Profil akun (nama, email, kredensial login) dan sesi aktif.</li>
+      <li>Seluruh transaksi, catatan bersama, tagihan berulang, dan utang/piutang yang dibuat oleh akun Anda.</li>
+      <li>Jika Anda adalah satu-satunya anggota di ruang pasangan (atau Anda mencentang opsi hapus ruang pasangan), seluruh ruang pasangan beserta kategori, dompet, dan anggaran akan ikut dihapus permanen.</li>
+    </ul>
+
+    <form id="deleteForm">
+      <label for="email">Email Akun</label>
+      <input id="email" type="email" required placeholder="nama@email.com" autocomplete="email">
+
+      <label for="password">Password Konfirmasi</label>
+      <input id="password" type="password" required placeholder="Masukkan password akun Anda" autocomplete="current-password">
+
+      <div class="checkbox-row">
+        <input id="deleteCoupleData" type="checkbox">
+        <label for="deleteCoupleData" style="margin-top:0;font-weight:400;">Hapus juga seluruh ruang pasangan &amp; data bersama (opsional; otomatis jika Anda satu-satunya anggota).</label>
+      </div>
+
+      <button id="submitBtn" type="submit">Hapus Akun Saya Permanen</button>
+      <div id="statusBox" class="status"></div>
+    </form>
+
+    <p style="margin-top:20px;font-size:0.88rem;color:#75655B;">
+      Masuk menggunakan kode pasangan tanpa email? Buka aplikasi DuaSaku &gt; Pengaturan &gt; Hapus Akun, atau hubungi <a href="mailto:dripperize@gmail.com">dripperize@gmail.com</a>.
+      Lihat juga <a href="/privacy">Kebijakan Privasi</a>.
+    </p>
+  </div>
+
+  <script>
+    const form = document.getElementById('deleteForm');
+    const btn = document.getElementById('submitBtn');
+    const statusBox = document.getElementById('statusBox');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusBox.className = 'status';
+      statusBox.textContent = '';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const deleteCoupleData = document.getElementById('deleteCoupleData').checked;
+
+      if (!confirm('Tindakan ini permanen dan tidak dapat dibatalkan. Lanjutkan hapus akun?')) {
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Memproses penghapusan...';
+
+      try {
+        const loginRes = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const loginData = await loginRes.json();
+        if (!loginRes.ok || !loginData.token) {
+          throw new Error(loginData.error || 'Email atau password tidak sesuai.');
+        }
+
+        const delRes = await fetch('/api/auth/account', {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + loginData.token,
+          },
+          body: JSON.stringify({ password, deleteCoupleData }),
+        });
+        const delData = await delRes.json();
+        if (!delRes.ok) {
+          throw new Error(delData.error || 'Gagal menghapus akun.');
+        }
+
+        statusBox.className = 'status ok';
+        statusBox.textContent = delData.message || 'Akun Anda berhasil dihapus permanen.';
+        form.reset();
+      } catch (err) {
+        statusBox.className = 'status err';
+        statusBox.textContent = err.message || 'Terjadi kesalahan jaringan.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Hapus Akun Saya Permanen';
+      }
+    });
+  </script>
+</body>
+</html>

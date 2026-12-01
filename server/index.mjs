@@ -20,6 +20,29 @@ app.use((req, res, next) => {
   next();
 });
 
+const PRIVACY_POLICY_HTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DuaSaku Privacy Policy</title></head>
+<body style="max-width:760px;margin:40px auto;padding:0 20px;font-family:system-ui;color:#25231f">
+<h1>DuaSaku Privacy Policy</h1>
+<p><strong>Effective date:</strong> 1 December 2026</p>
+<h2>Data we process</h2>
+<p>DuaSaku stores account credentials, profile data, couple/household membership, transactions, accounts, budgets, notes, recurring bills, and debts. Receipt camera images are processed by the device and are not uploaded for OCR unless a future in-app feature explicitly says so.</p>
+<h2>Purpose and sharing</h2>
+<p>Data is used to provide synchronization and financial management features for members of the same couple space. We do not sell personal data.</p>
+<h2>Account deletion</h2>
+<p>Users may delete their account from <strong>Settings &gt; Hapus Akun</strong>. If no partner remains, the couple space and its associated financial data are deleted. If another partner remains, only the requesting account and that partner's owned records are removed. Transactions are handled according to the deletion confirmation shown in the app.</p>
+<h2>Retention and security</h2>
+<p>Deletion occurs server-side; passwords are stored hashed. Access is controlled with bearer tokens and server-side validation. Exported reports remain in the device or location chosen by the user.</p>
+<h2>Contact</h2>
+<p>For privacy questions or deletion assistance, contact the app owner through the support email shown in the Google Play listing.</p>
+</body></html>`;
+
+app.get(['/privacy', '/privacy-policy'], (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(PRIVACY_POLICY_HTML);
+});
+
 const DEFAULT_CATEGORIES = [
   { name: 'Menikah (Wedding)', icon: '💍', color: '#C86446', targetAmount: 100000000, isDefault: true },
   { name: 'Traveling & Jalan-Jalan', icon: '✈️', color: '#5B8260', targetAmount: 25000000, isDefault: true },
@@ -1599,6 +1622,102 @@ app.post(
     });
   })
 );
+
+// Delete authenticated partner account (Google Play Account Deletion requirement)
+const deleteAccountHandler = asyncHandler(async (req, res) => {
+  const { id: partnerId, coupleId } = req.partner;
+  const { password, deleteCoupleData } = req.body || {};
+
+  if (pool) {
+    const pRes = await pool.query('SELECT id, email, password_hash FROM partners WHERE id = $1', [partnerId]);
+    if (!pRes.rowCount) {
+      return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+    }
+    const pRow = pRes.rows[0];
+    if (pRow.password_hash) {
+      if (typeof password !== 'string' || !password || !verifyPassword(password, pRow.password_hash)) {
+        return res.status(401).json({ error: 'Password konfirmasi tidak sesuai.' });
+      }
+    }
+
+    const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM partners WHERE couple_id = $1', [coupleId]);
+    const partnerCount = countRes.rows[0]?.cnt || 0;
+
+    if (pRow.email) {
+      await pool.query('DELETE FROM email_otps WHERE LOWER(email) = $1', [pRow.email.toLowerCase()]);
+    }
+
+    if (deleteCoupleData === true || partnerCount <= 1) {
+      await cleanupCouple(coupleId);
+      return res.json({
+        ok: true,
+        deletedScope: 'couple',
+        message: 'Akun dan seluruh data ruang pasangan berhasil dihapus permanen.',
+      });
+    }
+
+    await withPgTx(async (client) => {
+      await client.query('DELETE FROM partners WHERE id = $1', [partnerId]);
+    });
+
+    return res.json({
+      ok: true,
+      deletedScope: 'partner',
+      message: 'Akun Anda berhasil dihapus permanen.',
+    });
+  }
+
+  const partner = mem.partners.get(partnerId);
+  if (!partner) {
+    return res.status(404).json({ error: 'Akun tidak ditemukan.' });
+  }
+  if (partner.passwordHash) {
+    if (typeof password !== 'string' || !password || !verifyPassword(password, partner.passwordHash)) {
+      return res.status(401).json({ error: 'Password konfirmasi tidak sesuai.' });
+    }
+  }
+
+  if (partner.email) {
+    for (const key of mem.emailOtps.keys()) {
+      if (key.startsWith(`${partner.email.toLowerCase()}:`)) {
+        mem.emailOtps.delete(key);
+      }
+    }
+  }
+
+  const couplePartners = Array.from(mem.partners.values()).filter((p) => p.coupleId === coupleId);
+  if (deleteCoupleData === true || couplePartners.length <= 1) {
+    await cleanupCouple(coupleId);
+    return res.json({
+      ok: true,
+      deletedScope: 'couple',
+      message: 'Akun dan seluruh data ruang pasangan berhasil dihapus permanen.',
+    });
+  }
+
+  mem.partners.delete(partnerId);
+  for (const [tok, pid] of mem.tokens.entries()) {
+    if (pid === partnerId) mem.tokens.delete(tok);
+  }
+  mem.transactions.set(coupleId, (mem.transactions.get(coupleId) || []).filter((t) => t.partnerId !== partnerId));
+  mem.transfers.set(coupleId, (mem.transfers.get(coupleId) || []).filter((tr) => tr.partnerId !== partnerId));
+  mem.notes.set(coupleId, (mem.notes.get(coupleId) || []).filter((n) => n.authorPartnerId !== partnerId));
+  mem.recurringRules.set(coupleId, (mem.recurringRules.get(coupleId) || []).filter((r) => r.createdBy !== partnerId));
+  mem.debtLoans.set(coupleId, (mem.debtLoans.get(coupleId) || []).filter((d) => d.createdBy !== partnerId));
+  mem.accounts.set(
+    coupleId,
+    (mem.accounts.get(coupleId) || []).map((a) => (a.ownerPartnerId === partnerId ? { ...a, ownerPartnerId: null } : a))
+  );
+
+  return res.json({
+    ok: true,
+    deletedScope: 'partner',
+    message: 'Akun Anda berhasil dihapus permanen.',
+  });
+});
+
+app.delete('/api/auth/account', authPartner, deleteAccountHandler);
+app.post('/api/auth/delete-account', authPartner, deleteAccountHandler);
 
 // Get couple space details + partners
 app.get(

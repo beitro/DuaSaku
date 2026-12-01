@@ -46,6 +46,11 @@ try {
   assert.equal(health.ok, true);
   assert.ok(['memory', 'postgresql'].includes(health.storage));
 
+  const privacy = await reqStatus('/privacy');
+  assert.equal(privacy.status, 200);
+  assert.match(String(privacy.headers.get('content-type') || ''), /text\/html/);
+  assert.match(String(privacy.data), /DuaSaku Privacy Policy/);
+
   const corsCheck = await reqStatus('/api/budgets', { method: 'OPTIONS' });
   assert.equal(corsCheck.status, 204);
   const allowMethods = corsCheck.headers.get('access-control-allow-methods') || '';
@@ -980,6 +985,7 @@ try {
   const stubRequire = (id) => {
     if (id === 'react-native') return { Platform: { OS: 'web' }, Share: {} };
     if (id === 'expo-file-system') return { File: class {}, Paths: {} };
+    if (id === 'xlsx') return { utils: {}, write: () => new ArrayBuffer(0) };
     throw new Error(`Unexpected import in src/utils/export.ts: ${id}`);
   };
   new Function('exports', 'require', 'module', exportTsCompiled)(exportMod.exports, stubRequire, exportMod);
@@ -1788,6 +1794,27 @@ try {
   assert.ok(bootstrapRes.transactions.length >= 2);
   assert.equal(bootstrapRes.summary.month, '2026-11');
   assert.equal(bootstrapRes.analytics.month, '2026-11');
+
+  // --- Account deletion (Google Play requirement) ---
+  const wrongAccountDelete = await reqStatus('/api/auth/account', {
+    token: loginA.token,
+    method: 'DELETE',
+    body: { password: 'wrong-confirmation-password', deleteCoupleData: false },
+  });
+  assert.equal(wrongAccountDelete.status, 401);
+
+  const accountDelete = await req('/api/auth/account', {
+    token: loginA.token,
+    method: 'DELETE',
+    body: { password: 'new-secret-password-A', deleteCoupleData: false },
+  });
+  assert.equal(accountDelete.deletedScope, 'partner');
+
+  const deletedAccountLogin = await reqStatus('/api/auth/login', {
+    method: 'POST',
+    body: { email: emailA, password: 'new-secret-password-A' },
+  });
+  assert.equal(deletedAccountLogin.status, 401);
 
   console.log(
     JSON.stringify(

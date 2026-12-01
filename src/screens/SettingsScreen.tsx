@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -63,6 +64,7 @@ export function SettingsScreen(): React.JSX.Element {
     loading,
     setActiveTab,
     updateCoupleProfile,
+    deleteUserAccount,
     exportMonthlyReport,
     requestConfirm,
     showError,
@@ -84,6 +86,10 @@ export function SettingsScreen(): React.JSX.Element {
   const [pinError, setPinError] = useState<string | null>(null);
 
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
+  const [deletePasswordInput, setDeletePasswordInput] = useState('');
+  const [deleteCoupleData, setDeleteCoupleData] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
 
   useEffect(() => {
     setCoupleNameInput(couple?.coupleName ?? '');
@@ -167,6 +173,21 @@ export function SettingsScreen(): React.JSX.Element {
         logout();
       },
     });
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleteAccountError(null);
+    if (!deletePasswordInput) {
+      setDeleteAccountError('Masukkan password akun untuk konfirmasi.');
+      return;
+    }
+    try {
+      await deleteUserAccount(deletePasswordInput, deleteCoupleData);
+      setDeletePasswordInput('');
+      setDeleteAccountModalOpen(false);
+    } catch (err) {
+      setDeleteAccountError(err instanceof Error ? err.message : 'Gagal menghapus akun.');
+    }
   };
 
   const cycleCurrency = () => {
@@ -409,15 +430,17 @@ export function SettingsScreen(): React.JSX.Element {
 
           <View style={styles.divider} />
 
+          <Text style={styles.itemSub}>
+            Unduh daftar transaksi bulan ini dalam format Excel (.xlsx).
+          </Text>
           <PressableButton
-            variant="secondary"
-            size="sm"
+            variant="primary"
+            size="md"
             disabled={loading}
             testID="settings-export-excel-btn"
-            onPress={() => exportMonthlyReport('csv')}
-            style={styles.flex1}
+            onPress={() => exportMonthlyReport('xlsx')}
           >
-            Ekspor Excel ({formatMonthLabel(selectedMonth)})
+            {`📊 Ekspor Excel (.xlsx) — ${formatMonthLabel(selectedMonth)}`}
           </PressableButton>
         </View>
 
@@ -443,6 +466,14 @@ export function SettingsScreen(): React.JSX.Element {
           onPress={handleLogoutConfirm}
         >
           Keluar dari Ruang
+        </PressableButton>
+        <PressableButton
+          variant="danger"
+          size="md"
+          testID="settings-delete-account-btn"
+          onPress={() => setDeleteAccountModalOpen(true)}
+        >
+          Hapus Akun Permanen
         </PressableButton>
       </ScrollView>
 
@@ -546,8 +577,58 @@ export function SettingsScreen(): React.JSX.Element {
         </Text>
         <Text style={styles.aboutText}>
           • Data PIN dikunci secara lokal menggunakan SHA-256.{'\n'}
-          • Laporan bulanan dapat diekspor kapan saja ke CSV atau JSON (Zero Lock-In).
+          • Laporan bulanan dapat diekspor kapan saja ke Excel (.xlsx) (Zero Lock-In).
         </Text>
+        <PressableButton
+          variant="secondary"
+          size="sm"
+          testID="settings-privacy-policy-btn"
+          onPress={() => Linking.openURL('https://duasaku-api.vercel.app/privacy')}
+        >
+          Buka Kebijakan Privasi
+        </PressableButton>
+      </ModalForm>
+
+      <ModalForm
+        visible={deleteAccountModalOpen}
+        title="Hapus Akun Permanen?"
+        submitLabel="Hapus Akun"
+        onSubmit={handleDeleteAccount}
+        onClose={() => {
+          setDeleteAccountModalOpen(false);
+          setDeletePasswordInput('');
+          setDeleteAccountError(null);
+        }}
+        submitting={loading}
+        testID="settings-delete-account-modal"
+      >
+        <Text style={styles.modalSub}>
+          Tindakan ini permanen. Akun Anda akan keluar dan tidak dapat dipulihkan.
+        </Text>
+        <Text style={styles.fieldLabel}>Password Konfirmasi</Text>
+        <TextInput
+          style={styles.input}
+          value={deletePasswordInput}
+          onChangeText={setDeletePasswordInput}
+          secureTextEntry
+          placeholder="Masukkan password"
+          placeholderTextColor={COLORS.textPlaceholder}
+          testID="settings-delete-account-password"
+        />
+        <View style={styles.settingRow}>
+          <View style={styles.flex1}>
+            <Text style={styles.itemTitle}>Hapus seluruh data ruang</Text>
+            <Text style={styles.itemSub}>
+              Menghapus transaksi, dompet, anggaran, catatan, dan ruang pasangan.
+            </Text>
+          </View>
+          <Switch
+            value={deleteCoupleData}
+            onValueChange={setDeleteCoupleData}
+            testID="settings-delete-couple-data-switch"
+          />
+        </View>
+        {!!deleteAccountError && <Text style={styles.errorText}>{deleteAccountError}</Text>}
       </ModalForm>
     </AppFrame>
   );
@@ -597,6 +678,11 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
   },
   rowBetween: {
     flexDirection: 'row',

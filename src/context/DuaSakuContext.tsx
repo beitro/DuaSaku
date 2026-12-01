@@ -56,7 +56,7 @@ import type {
   UpdateTransactionPayload,
   UpsertBudgetPayload,
 } from '../types';
-import { triggerExportDownload } from '../utils/export';
+import { buildMonthlyTransactionsXlsx, triggerExportDownload } from '../utils/export';
 import { getCurrentMonthKey, getLocalTzOffset, isValidMonthKey } from '../utils/format';
 import {
   clearSession,
@@ -167,6 +167,7 @@ export interface DuaSakuContextValue {
     newPassword: string;
   }) => Promise<string>;
   loginAccount: (email: string, password: string) => Promise<void>;
+  deleteUserAccount: (password: string, deleteCoupleData: boolean) => Promise<void>;
   createCouple: (coupleName: string, partnerName: string) => Promise<void>;
   joinCouple: (inviteCode: string, partnerName: string) => Promise<void>;
   updateCoupleProfile: (payload: UpdateCouplePayload) => Promise<UpdateCoupleResponse>;
@@ -205,7 +206,7 @@ export interface DuaSakuContextValue {
   addQuickPreset: (payload: CreateQuickPresetPayload) => Promise<QuickPreset>;
   deleteQuickPreset: (id: string) => Promise<void>;
   parseReceiptText: (text: string) => Promise<ReceiptParseResult>;
-  exportMonthlyReport: (format: 'csv' | 'json') => Promise<void>;
+  exportMonthlyReport: (format: 'xlsx' | 'csv' | 'json') => Promise<void>;
 }
 
 const EMPTY_ACCOUNT_TOTALS: AccountTotals = {
@@ -615,6 +616,38 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
     [applyAuthSession, showError]
   );
 
+  const requireToken = useCallback((): string => {
+    if (!token) {
+      throw new Error('Sesi belum aktif. Silakan masuk terlebih dahulu.');
+    }
+    return token;
+  }, [token]);
+
+  const deleteUserAccount = useCallback(
+    async (password: string, deleteCoupleData: boolean): Promise<void> => {
+      const authToken = requireToken();
+      setLoading(true);
+      try {
+        const res = await duaSakuApi.deleteUserAccount(authToken, {
+          password,
+          deleteCoupleData,
+        });
+        syncSeqRef.current += 1;
+        clearSession();
+        setToken(null);
+        setCouple(null);
+        setMe(null);
+        showSuccess(res.message);
+      } catch (err) {
+        showError(getErrorMessage(err, 'Gagal menghapus akun.'), 'Gagal Hapus Akun');
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [requireToken, clearSession, showError, showSuccess]
+  );
+
   const createCouple = useCallback(
     async (coupleName: string, partnerName: string) => {
       setLoading(true);
@@ -649,13 +682,6 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
     },
     [applyAuthSession, showError]
   );
-
-  const requireToken = useCallback((): string => {
-    if (!token) {
-      throw new Error('Sesi belum aktif. Silakan masuk terlebih dahulu.');
-    }
-    return token;
-  }, [token]);
 
   const createTransaction = useCallback(
     async (payload: CreateTransactionPayload): Promise<CoupleTransaction> => {
@@ -979,12 +1005,24 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
   );
 
   const exportMonthlyReport = useCallback(
-    async (format: 'csv' | 'json'): Promise<void> => {
+    async (format: 'xlsx' | 'csv' | 'json'): Promise<void> => {
       const authToken = requireToken();
       const tzOffset = getLocalTzOffset();
       setLoading(true);
       try {
-        if (format === 'csv') {
+        if (format === 'xlsx') {
+          const monthTransactions = await duaSakuApi.getTransactions(authToken, {
+            month: selectedMonth,
+            tzOffset,
+          });
+          const xlsxBytes = buildMonthlyTransactionsXlsx(monthTransactions, tzOffset);
+          await triggerExportDownload(
+            `duasaku-${selectedMonth}.xlsx`,
+            xlsxBytes,
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          );
+          showSuccess(`Laporan Excel (.xlsx) bulan ${selectedMonth} berhasil diekspor.`);
+        } else if (format === 'csv') {
           const csv = await duaSakuApi.exportMonthlyCsv(authToken, {
             month: selectedMonth,
             tzOffset,
@@ -1282,6 +1320,7 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
       registerAccount,
       resetAccountPassword,
       loginAccount,
+      deleteUserAccount,
       createCouple,
       joinCouple,
       updateCoupleProfile,
@@ -1357,6 +1396,7 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
       registerAccount,
       resetAccountPassword,
       loginAccount,
+      deleteUserAccount,
       createCouple,
       joinCouple,
       updateCoupleProfile,

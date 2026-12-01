@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
+import * as XLSX from 'xlsx';
 import type {
   AccountTransfer,
   CoupleSpace,
@@ -42,6 +43,48 @@ export function buildMonthlyTransactionsCsv(
   return [header, ...lines].join('\r\n');
 }
 
+function sanitizeExcelText(value: unknown): string {
+  const raw = String(value ?? '');
+  return /^[\t\r\n ]*[=+\-@]|^[\t\r\n]/.test(raw) ? `'${raw}` : raw;
+}
+
+export function buildMonthlyTransactionsXlsx(
+  transactions: CoupleTransaction[],
+  tzOffsetMinutes = 0
+): Uint8Array {
+  const headers = ['Tanggal', 'Tipe', 'Kategori', 'Dompet', 'Pasangan', 'Nominal', 'Catatan'];
+  const rows: (string | number)[][] = transactions.map((tx) => {
+    const localIsoDate = new Date(new Date(tx.occurredAt).getTime() + tzOffsetMinutes * 60_000)
+      .toISOString()
+      .slice(0, 10);
+    return [
+      localIsoDate,
+      tx.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+      sanitizeExcelText(tx.categoryName),
+      sanitizeExcelText(tx.accountName || 'Tanpa Dompet'),
+      sanitizeExcelText(tx.partnerName),
+      Math.round(Number(tx.amount) * 100) / 100,
+      sanitizeExcelText(tx.note || ''),
+    ];
+  });
+
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  worksheet['!cols'] = [
+    { wch: 12 },
+    { wch: 14 },
+    { wch: 20 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 32 },
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Transaksi');
+  const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  return new Uint8Array(buffer);
+}
+
 export function buildMonthlyExportJson(input: {
   month: string;
   tzOffset: number;
@@ -75,14 +118,14 @@ export function buildMonthlyExportJson(input: {
 
 export async function triggerExportDownload(
   filename: string,
-  content: string,
+  content: string | Uint8Array,
   mimeType: string
 ): Promise<void> {
   if (Platform.OS === 'web') {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return;
     }
-    const blob = new Blob([content], { type: mimeType });
+    const blob = new Blob([content as unknown as BlobPart], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

@@ -4,6 +4,18 @@
   "outputDirectory": "vercel-public",
   "rewrites": [
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/delete-account",
+      "destination": "/delete-account.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/[[...path]].mjs"
     }

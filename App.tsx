@@ -49,22 +49,16 @@ const MONTHLY_TABS = new Set<TabKey>([
 
 function LoadingSplash(): React.JSX.Element {
   const reduceMotion = useReduceMotion();
-  const scaleAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0.6)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(reduceMotion ? 1 : 0.94)).current;
+  const opacityAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    const entrance = Animated.parallel([
-      Animated.timing(opacityAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      reduceMotion
-        ? Animated.timing(scaleAnim, { toValue: 1, duration: 120, useNativeDriver: true })
-        : Animated.spring(scaleAnim, { toValue: 1, ...MOTION.easing.springFluid }),
-    ]);
-    entrance.start();
+    if (!reduceMotion) {
+      Animated.spring(scaleAnim, { toValue: 1, ...MOTION.easing.springFluid }).start();
+    } else {
+      scaleAnim.setValue(1);
+    }
 
     if (!reduceMotion) {
       const pulse = Animated.loop(

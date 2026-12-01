@@ -9,14 +9,23 @@
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/logo.png",
       "resizeMode": "contain",
       "backgroundColor": "#FAF6F0"
     },
     "plugins": [
-      "./plugins/withCleartextTraffic.js",
       "./plugins/withAppShortcuts.js",
-      "expo-build-properties"
+      "expo-camera",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0"
+          }
+        }
+      ]
     ],
     "android": {
       "package": "com.duasaku.couplefinance",
@@ -27,10 +36,12 @@
       },
       "permissions": [
         "INTERNET",
-        "ACCESS_NETWORK_STATE"
+        "ACCESS_NETWORK_STATE",
+        "CAMERA"
       ]
     },
     "extra": {
+      "privacyPolicyUrl": "https://duasaku-api.vercel.app/privacy",
       "apiUrl": "https://duasaku-api.vercel.app",
       "sharedApiUrl": "https://shared-backend-two.vercel.app",
       "eas": {
