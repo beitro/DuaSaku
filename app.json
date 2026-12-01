@@ -15,7 +15,15 @@
     },
     "plugins": [
       "./plugins/withAppShortcuts.js",
-      "expo-camera",
+      "./plugins/withMinimalAndroidManifest.js",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Digunakan untuk memotret struk agar teks dapat dipindai.",
+          "microphonePermission": "Tidak digunakan oleh DuaSaku.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-build-properties",
         {
