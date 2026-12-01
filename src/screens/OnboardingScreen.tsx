@@ -1371,7 +1371,7 @@ const styles = StyleSheet.create({
   },
   otpBoxPlaceholder: {
     fontSize: 20,
-    color: COLORS.textPlaceholder,
+    color: COLORS.textMuted,
   },
   otpMicroCopy: {
     fontSize: 11,
