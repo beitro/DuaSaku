@@ -27,6 +27,7 @@ interface UserPreferences {
   compactNumbers: boolean;
   budgetAlerts: boolean;
   dailyReminder: boolean;
+  transactionNotifications: boolean;
 }
 
 const DEFAULT_PREFS: UserPreferences = {
@@ -35,6 +36,7 @@ const DEFAULT_PREFS: UserPreferences = {
   compactNumbers: false,
   budgetAlerts: true,
   dailyReminder: false,
+  transactionNotifications: true,
 };
 
 const CURRENCY_LABELS: Record<UserPreferences['currency'], string> = {
@@ -372,6 +374,22 @@ export function SettingsScreen(): React.JSX.Element {
         {/* 4. Notifikasi */}
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>NOTIFIKASI</Text>
+
+          <View style={styles.rowItem}>
+            <View style={styles.flex1}>
+              <Text style={styles.itemTitle}>Notifikasi Uang Masuk & Keluar</Text>
+              <Text style={styles.itemSub}>Kirim notifikasi saat ada transaksi baru di ruang bersama</Text>
+            </View>
+            <Switch
+              value={prefs.transactionNotifications}
+              onValueChange={(v) => updatePref('transactionNotifications', v)}
+              trackColor={{ false: COLORS.border, true: COLORS.sage }}
+              thumbColor={COLORS.white}
+              testID="settings-tx-notif-switch"
+            />
+          </View>
+
+          <View style={styles.divider} />
 
           <View style={styles.rowItem}>
             <View style={styles.flex1}>

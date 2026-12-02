@@ -16,6 +16,7 @@
     "plugins": [
       "./plugins/withAppShortcuts.js",
       "./plugins/withMinimalAndroidManifest.js",
+      "expo-notifications",
       [
         "expo-build-properties",
         {
@@ -37,7 +38,8 @@
       },
       "permissions": [
         "INTERNET",
-        "ACCESS_NETWORK_STATE"
+        "ACCESS_NETWORK_STATE",
+        "POST_NOTIFICATIONS"
       ]
     },
     "extra": {

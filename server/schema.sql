@@ -172,3 +172,15 @@ CREATE TABLE IF NOT EXISTS email_otps (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (email, purpose)
 );
+
+CREATE TABLE IF NOT EXISTS push_tokens (
+  id UUID PRIMARY KEY,
+  couple_id UUID NOT NULL REFERENCES couples(id) ON DELETE CASCADE,
+  partner_id UUID NOT NULL REFERENCES partners(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  platform VARCHAR(16) NOT NULL DEFAULT 'android',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_tokens_couple_id
+  ON push_tokens(couple_id);

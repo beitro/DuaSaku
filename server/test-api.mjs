@@ -1795,6 +1795,64 @@ try {
   assert.equal(bootstrapRes.summary.month, '2026-11');
   assert.equal(bootstrapRes.analytics.month, '2026-11');
 
+  // --- Push notifications (Partner income/expense alerts) ---
+  assert.equal(
+    (await reqStatus('/api/push-tokens', { token: loginA.token, method: 'POST', body: { token: 'invalid-token' } })).status,
+    400
+  );
+  const pushTokenA = 'ExponentPushToken[test-partner-a-001]';
+  const pushTokenB = 'ExponentPushToken[test-partner-b-002]';
+  assert.equal(
+    (await req('/api/push-tokens', { token: loginA.token, method: 'POST', body: { token: pushTokenA, platform: 'android' } })).ok,
+    true
+  );
+  assert.equal(
+    (await req('/api/push-tokens', { token: regB.token, method: 'POST', body: { token: pushTokenB, platform: 'android' } })).ok,
+    true
+  );
+
+  const capturedPushBatches = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith('https://exp.host/--/api/v2/push/send')) {
+      capturedPushBatches.push(JSON.parse(String(init?.body || '[]')));
+      return new Response(JSON.stringify({ data: [{ status: 'ok', id: 'mock-ticket-1' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return origFetch(url, init);
+  };
+  try {
+    const aCats = await req('/api/categories', { token: loginA.token });
+    const catId = aCats[0].id;
+    await req('/api/transactions', {
+      token: loginA.token,
+      method: 'POST',
+      body: { categoryId: catId, type: 'income', amount: 500000, note: 'Bonus bulanan' },
+    });
+    await req('/api/transactions', {
+      token: loginA.token,
+      method: 'POST',
+      body: { categoryId: catId, type: 'expense', amount: 75000, note: 'Makan siang' },
+    });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  assert.equal(capturedPushBatches.length, 2);
+  assert.equal(capturedPushBatches[0][0].to, pushTokenB);
+  assert.ok(capturedPushBatches[0][0].title.includes('Uang Masuk'));
+  assert.ok(capturedPushBatches[0][0].body.includes('Rp 500.000'));
+  assert.equal(capturedPushBatches[1][0].to, pushTokenB);
+  assert.ok(capturedPushBatches[1][0].title.includes('Uang Keluar'));
+  assert.ok(capturedPushBatches[1][0].body.includes('Rp 75.000'));
+
+  assert.equal(
+    (await req('/api/push-tokens', { token: regB.token, method: 'DELETE', body: { token: pushTokenB } })).ok,
+    true
+  );
+
   // --- Account deletion (Google Play requirement) ---
   const wrongAccountDelete = await reqStatus('/api/auth/account', {
     token: loginA.token,

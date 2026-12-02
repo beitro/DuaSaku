@@ -686,6 +686,7 @@ const mem = {
   debtLoans: new Map(), // coupleId -> DebtLoan[]
   quickPresets: new Map(), // coupleId -> QuickPreset[]
   emailOtps: new Map(), // `${email}:${purpose}` -> { email, purpose, codeHash, attempts, expiresAtMs, createdAtMs }
+  pushTokens: new Map(), // coupleId -> { id, coupleId, partnerId, token, platform, updatedAt }[]
 };
 
 const usePg = Boolean(process.env.DATABASE_URL);
@@ -1708,6 +1709,10 @@ const deleteAccountHandler = asyncHandler(async (req, res) => {
     coupleId,
     (mem.accounts.get(coupleId) || []).map((a) => (a.ownerPartnerId === partnerId ? { ...a, ownerPartnerId: null } : a))
   );
+  mem.pushTokens.set(
+    coupleId,
+    (mem.pushTokens.get(coupleId) || []).filter((t) => t.partnerId !== partnerId)
+  );
 
   return res.json({
     ok: true,
@@ -1718,6 +1723,174 @@ const deleteAccountHandler = asyncHandler(async (req, res) => {
 
 app.delete('/api/auth/account', authPartner, deleteAccountHandler);
 app.post('/api/auth/delete-account', authPartner, deleteAccountHandler);
+
+// ============================================================================
+// Push Notifications (Expo Push API)
+// ============================================================================
+const EXPO_PUSH_TOKEN_RE = /^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/;
+
+function formatIdrPush(amount) {
+  const num = Math.round(Number(amount) || 0);
+  return `Rp ${num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+async function getPartnerPushTokens(coupleId, excludePartnerId) {
+  if (pool) {
+    const r = await pool.query(
+      'SELECT token FROM push_tokens WHERE couple_id = $1 AND partner_id <> $2',
+      [coupleId, excludePartnerId]
+    );
+    return r.rows.map((row) => row.token);
+  }
+  return (mem.pushTokens.get(coupleId) || [])
+    .filter((entry) => entry.partnerId !== excludePartnerId)
+    .map((entry) => entry.token);
+}
+
+async function removeInvalidPushTokens(tokens) {
+  if (!tokens.length) return;
+  if (pool) {
+    await pool.query('DELETE FROM push_tokens WHERE token = ANY($1::text[])', [tokens]);
+    return;
+  }
+  for (const [cid, list] of mem.pushTokens.entries()) {
+    mem.pushTokens.set(
+      cid,
+      list.filter((entry) => !tokens.includes(entry.token))
+    );
+  }
+}
+
+async function notifyCouplePartnersOnTx({
+  coupleId,
+  actorPartnerId,
+  actorName,
+  type,
+  amount,
+  categoryName,
+  accountName,
+  note,
+}) {
+  try {
+    if (process.env.EXPO_PUSH_DISABLE === 'true') return;
+    const targetTokens = await getPartnerPushTokens(coupleId, actorPartnerId);
+    if (!targetTokens.length) return;
+
+    const isIncome = type === 'income';
+    const title = isIncome ? '💰 Uang Masuk di DuaSaku' : '💸 Uang Keluar di DuaSaku';
+    const sign = isIncome ? '+' : '-';
+    const contextParts = [categoryName, accountName].filter(Boolean).join(' · ');
+    const cleanNote = String(note || '').trim();
+    const noteSuffix = cleanNote ? ` — "${cleanNote.slice(0, 60)}"` : '';
+    const body = `${actorName} mencatat ${sign}${formatIdrPush(amount)}${contextParts ? ` (${contextParts})` : ''}${noteSuffix}`;
+
+    const messages = targetTokens.map((to) => ({
+      to,
+      sound: 'default',
+      title,
+      body,
+      channelId: 'transactions',
+      data: { type, coupleId, actorPartnerId, amount },
+    }));
+
+    const resp = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Accept-Encoding': 'gzip, deflate',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(messages),
+      signal: AbortSignal.timeout(2500),
+    });
+
+    if (!resp.ok) return;
+    const json = await resp.json().catch(() => null);
+    const tickets = Array.isArray(json?.data) ? json.data : [];
+    const invalidTokens = [];
+    tickets.forEach((ticket, idx) => {
+      if (ticket?.status === 'error' && ticket?.details?.error === 'DeviceNotRegistered' && targetTokens[idx]) {
+        invalidTokens.push(targetTokens[idx]);
+      }
+    });
+    if (invalidTokens.length) {
+      await removeInvalidPushTokens(invalidTokens);
+    }
+  } catch (err) {
+    console.warn('Expo push notification error:', err?.message || err);
+  }
+}
+
+app.post(
+  '/api/push-tokens',
+  authPartner,
+  asyncHandler(async (req, res) => {
+    const { coupleId, id: partnerId } = req.partner;
+    const { token, platform = 'android' } = req.body || {};
+    const cleanToken = typeof token === 'string' ? token.trim() : '';
+    if (!EXPO_PUSH_TOKEN_RE.test(cleanToken)) {
+      return res.status(400).json({ error: 'Format Expo push token tidak valid.' });
+    }
+    const cleanPlatform = ['android', 'ios', 'web'].includes(platform) ? platform : 'android';
+
+    if (pool) {
+      await pool.query(
+        `INSERT INTO push_tokens(id, couple_id, partner_id, token, platform, updated_at)
+         VALUES($1, $2, $3, $4, $5, now())
+         ON CONFLICT (token)
+         DO UPDATE SET couple_id = EXCLUDED.couple_id, partner_id = EXCLUDED.partner_id, platform = EXCLUDED.platform, updated_at = now()`,
+        [randomUUID(), coupleId, partnerId, cleanToken, cleanPlatform]
+      );
+      return res.status(200).json({ ok: true });
+    }
+
+    for (const [cid, list] of mem.pushTokens.entries()) {
+      mem.pushTokens.set(
+        cid,
+        list.filter((entry) => entry.token !== cleanToken)
+      );
+    }
+    if (!mem.pushTokens.has(coupleId)) mem.pushTokens.set(coupleId, []);
+    mem.pushTokens.get(coupleId).push({
+      id: randomUUID(),
+      coupleId,
+      partnerId,
+      token: cleanToken,
+      platform: cleanPlatform,
+      updatedAt: new Date().toISOString(),
+    });
+    res.status(200).json({ ok: true });
+  })
+);
+
+app.delete(
+  '/api/push-tokens',
+  authPartner,
+  asyncHandler(async (req, res) => {
+    const { coupleId, id: partnerId } = req.partner;
+    const cleanToken = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+
+    if (pool) {
+      if (cleanToken) {
+        await pool.query('DELETE FROM push_tokens WHERE partner_id = $1 AND token = $2', [partnerId, cleanToken]);
+      } else {
+        await pool.query('DELETE FROM push_tokens WHERE partner_id = $1', [partnerId]);
+      }
+      return res.json({ ok: true });
+    }
+
+    const existing = mem.pushTokens.get(coupleId) || [];
+    mem.pushTokens.set(
+      coupleId,
+      existing.filter((entry) => {
+        if (entry.partnerId !== partnerId) return true;
+        if (cleanToken) return entry.token !== cleanToken;
+        return false;
+      })
+    );
+    res.json({ ok: true });
+  })
+);
 
 // Get couple space details + partners
 app.get(
@@ -2675,6 +2848,16 @@ app.post(
           occurredAt: isoDate,
         };
       });
+      await notifyCouplePartnersOnTx({
+        coupleId,
+        actorPartnerId: partnerId,
+        actorName: partnerName,
+        type: transaction.type,
+        amount: transaction.amount,
+        categoryName: transaction.categoryName,
+        accountName: transaction.accountName,
+        note: transaction.note,
+      });
       return res.status(201).json({ transaction });
     }
 
@@ -2707,7 +2890,18 @@ app.post(
       createdAtMs: Date.now(),
     };
     mem.transactions.get(coupleId).push(tx);
-    res.status(201).json({ transaction: hydrateMemTx(tx, coupleId) });
+    const hydrated = hydrateMemTx(tx, coupleId);
+    await notifyCouplePartnersOnTx({
+      coupleId,
+      actorPartnerId: partnerId,
+      actorName: partnerName,
+      type: hydrated.type,
+      amount: hydrated.amount,
+      categoryName: hydrated.categoryName,
+      accountName: hydrated.accountName,
+      note: hydrated.note,
+    });
+    res.status(201).json({ transaction: hydrated });
   })
 );
 
@@ -4412,6 +4606,16 @@ app.post(
           rule: updatedRuleRes.rows[0],
         };
       });
+      await notifyCouplePartnersOnTx({
+        coupleId,
+        actorPartnerId: partnerId,
+        actorName: partnerName,
+        type: result.transaction.type,
+        amount: result.transaction.amount,
+        categoryName: result.transaction.categoryName,
+        accountName: result.transaction.accountName,
+        note: result.transaction.note,
+      });
       return res.status(201).json(result);
     }
 
@@ -4456,8 +4660,20 @@ app.post(
 
     rule.nextDueDate = advanceDueDate(rule.nextDueDate, rule.frequency);
 
+    const hydratedTx = hydrateMemTx(tx, coupleId);
+    await notifyCouplePartnersOnTx({
+      coupleId,
+      actorPartnerId: partnerId,
+      actorName: partnerName,
+      type: hydratedTx.type,
+      amount: hydratedTx.amount,
+      categoryName: hydratedTx.categoryName,
+      accountName: hydratedTx.accountName,
+      note: hydratedTx.note,
+    });
+
     res.status(201).json({
-      transaction: hydrateMemTx(tx, coupleId),
+      transaction: hydratedTx,
       rule: hydrateMemRecurringRule(rule, coupleId),
     });
   })
@@ -4869,6 +5085,7 @@ export async function cleanupCouple(coupleId) {
   mem.notes.delete(coupleId);
   mem.accounts.delete(coupleId);
   mem.categories.delete(coupleId);
+  mem.pushTokens.delete(coupleId);
   mem.couples.delete(coupleId);
   for (const [pid, partner] of mem.partners.entries()) {
     if (partner.coupleId === coupleId) mem.partners.delete(pid);

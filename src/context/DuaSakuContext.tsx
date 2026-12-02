@@ -57,6 +57,7 @@ import type {
   UpsertBudgetPayload,
 } from '../types';
 import { buildMonthlyTransactionsXlsx, triggerExportDownload } from '../utils/export';
+import { notifyTransactionEvent, setupTransactionNotifications } from '../utils/notifications';
 import { getCurrentMonthKey, getLocalTzOffset, isValidMonthKey } from '../utils/format';
 import {
   clearSession,
@@ -289,6 +290,8 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
   const [quickEntry, setQuickEntry] = useState<QuickEntryState>(INITIAL_QUICK_ENTRY);
 
   const syncSeqRef = useRef<number>(0);
+  const seenTxIdsRef = useRef<Set<string> | null>(null);
+  const seenTxMonthRef = useRef<string>(selectedMonth);
   const meRef = useRef<PartnerProfile | null>(me);
   const recurringRulesRef = useRef<RecurringRule[]>(recurringRules);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -423,6 +426,23 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
         setRecurringRules(bootstrap.recurringRules);
         setDebtLoans(bootstrap.debtLoans);
         setQuickPresets(bootstrap.quickPresets);
+
+        if (seenTxMonthRef.current !== month) {
+          seenTxIdsRef.current = null;
+          seenTxMonthRef.current = month;
+        }
+        if (seenTxIdsRef.current === null) {
+          seenTxIdsRef.current = new Set(bootstrap.transactions.map((t) => t.id));
+        } else {
+          const newTxs = bootstrap.transactions.filter((t) => !seenTxIdsRef.current!.has(t.id));
+          for (const t of bootstrap.transactions) {
+            seenTxIdsRef.current.add(t.id);
+          }
+          for (const t of newTxs.slice(0, 3)) {
+            const isFromPartner = prevMe ? t.partnerId !== prevMe.id : false;
+            void notifyTransactionEvent(t, isFromPartner);
+          }
+        }
       } catch (err) {
         if (seq !== syncSeqRef.current) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -442,10 +462,12 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
   // Initial sync & month switch sync + 10s polling
   useEffect(() => {
     if (!token) {
+      seenTxIdsRef.current = null;
       setHydrating(false);
       return;
     }
 
+    void setupTransactionNotifications();
     let cancelled = false;
     syncAll(token, selectedMonth)
       .catch((err) => {
