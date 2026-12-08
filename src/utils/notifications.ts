@@ -83,3 +83,26 @@ export async function notifyTransactionEvent(
     // Notification failures must never interrupt transaction sync
   }
 }
+
+export async function notifyPartnerJoinedEvent(
+  partnerName: string,
+  coupleName: string
+): Promise<void> {
+  if (Platform.OS === 'web' || !isTransactionNotificationsEnabled()) return;
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (perm.status !== 'granted') return;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '🤝 Pasangan Bergabung ke Saku',
+        body: `${partnerName} baru saja bergabung ke ruang "${coupleName}". Sekarang kalian bisa pantau pemasukan & pengeluaran bersama!`,
+        sound: 'default',
+        data: { type: 'partner_joined', partnerName },
+      },
+      trigger: null,
+    });
+  } catch {
+    // Notification failures must never interrupt sync
+  }
+}

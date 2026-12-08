@@ -1073,6 +1073,12 @@ app.post(
         'INSERT INTO partners(id, couple_id, name, role_label, avatar_color, token) VALUES($1,$2,$3,$4,$5,$6)',
         [partnerId, couple.id, cleanName, 'Partner B', PARTNER_B_COLOR, token]
       );
+      await notifyCouplePartnerJoined({
+        coupleId: couple.id,
+        partnerId,
+        partnerName: cleanName,
+        coupleName: couple.couple_name,
+      });
       return res.status(201).json({
         token,
         couple: { id: couple.id, coupleName: couple.couple_name, inviteCode: couple.invite_code },
@@ -1092,6 +1098,12 @@ app.post(
     };
     mem.partners.set(partnerId, partner);
     mem.tokens.set(token, partnerId);
+    await notifyCouplePartnerJoined({
+      coupleId: couple.id,
+      partnerId,
+      partnerName: cleanName,
+      coupleName: couple.coupleName,
+    });
     res.status(201).json({
       token,
       couple,
@@ -1386,6 +1398,12 @@ app.post(
           'INSERT INTO partners(id, couple_id, name, role_label, avatar_color, token, email, password_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
           [partnerId, couple.id, cleanPartnerName, 'Partner B', PARTNER_B_COLOR, token, cleanEmail, passwordHash]
         );
+        await notifyCouplePartnerJoined({
+          coupleId: couple.id,
+          partnerId,
+          partnerName: cleanPartnerName,
+          coupleName: couple.couple_name,
+        });
         return res.status(201).json({
           token,
           couple: { id: couple.id, coupleName: couple.couple_name, inviteCode: couple.invite_code },
@@ -1454,6 +1472,12 @@ app.post(
       };
       mem.partners.set(partnerId, partner);
       mem.tokens.set(token, partnerId);
+      await notifyCouplePartnerJoined({
+        coupleId: couple.id,
+        partnerId,
+        partnerName: cleanPartnerName,
+        coupleName: couple.coupleName,
+      });
       return res.status(201).json({
         token,
         couple,
@@ -1761,36 +1785,19 @@ async function removeInvalidPushTokens(tokens) {
   }
 }
 
-async function notifyCouplePartnersOnTx({
-  coupleId,
-  actorPartnerId,
-  actorName,
-  type,
-  amount,
-  categoryName,
-  accountName,
-  note,
-}) {
+async function sendExpoPushToPartners({ coupleId, excludePartnerId, title, body, channelId = 'transactions', data = {} }) {
   try {
     if (process.env.EXPO_PUSH_DISABLE === 'true') return;
-    const targetTokens = await getPartnerPushTokens(coupleId, actorPartnerId);
+    const targetTokens = await getPartnerPushTokens(coupleId, excludePartnerId);
     if (!targetTokens.length) return;
-
-    const isIncome = type === 'income';
-    const title = isIncome ? '💰 Uang Masuk di DuaSaku' : '💸 Uang Keluar di DuaSaku';
-    const sign = isIncome ? '+' : '-';
-    const contextParts = [categoryName, accountName].filter(Boolean).join(' · ');
-    const cleanNote = String(note || '').trim();
-    const noteSuffix = cleanNote ? ` — "${cleanNote.slice(0, 60)}"` : '';
-    const body = `${actorName} mencatat ${sign}${formatIdrPush(amount)}${contextParts ? ` (${contextParts})` : ''}${noteSuffix}`;
 
     const messages = targetTokens.map((to) => ({
       to,
       sound: 'default',
       title,
       body,
-      channelId: 'transactions',
-      data: { type, coupleId, actorPartnerId, amount },
+      channelId,
+      data: { coupleId, ...data },
     }));
 
     const resp = await fetch('https://exp.host/--/api/v2/push/send', {
@@ -1819,6 +1826,56 @@ async function notifyCouplePartnersOnTx({
   } catch (err) {
     console.warn('Expo push notification error:', err?.message || err);
   }
+}
+
+async function notifyCouplePartnersOnTx({
+  coupleId,
+  actorPartnerId,
+  actorName,
+  type,
+  amount,
+  categoryName,
+  accountName,
+  note,
+}) {
+  const isIncome = type === 'income';
+  const title = isIncome ? '💰 Uang Masuk di DuaSaku' : '💸 Uang Keluar di DuaSaku';
+  const sign = isIncome ? '+' : '-';
+  const contextParts = [categoryName, accountName].filter(Boolean).join(' · ');
+  const cleanNote = String(note || '').trim();
+  const noteSuffix = cleanNote ? ` — "${cleanNote.slice(0, 60)}"` : '';
+  const body = `${actorName} mencatat ${sign}${formatIdrPush(amount)}${contextParts ? ` (${contextParts})` : ''}${noteSuffix}`;
+
+  await sendExpoPushToPartners({
+    coupleId,
+    excludePartnerId: actorPartnerId,
+    title,
+    body,
+    channelId: 'transactions',
+    data: { type, actorPartnerId, amount },
+  });
+}
+
+async function notifyCouplePartnerJoined({ coupleId, partnerId, partnerName, coupleName }) {
+  await sendExpoPushToPartners({
+    coupleId,
+    excludePartnerId: partnerId,
+    title: '🤝 Pasangan Bergabung ke Saku',
+    body: `${partnerName} baru saja bergabung ke ruang "${coupleName}". Sekarang kalian bisa pantau pemasukan & pengeluaran bersama.`,
+    channelId: 'transactions',
+    data: { type: 'partner_joined', actorPartnerId: partnerId },
+  });
+}
+
+async function notifyCoupleDataCreated({ coupleId, actorPartnerId, title, body, data = {} }) {
+  await sendExpoPushToPartners({
+    coupleId,
+    excludePartnerId: actorPartnerId,
+    title,
+    body,
+    channelId: 'transactions',
+    data: { actorPartnerId, ...data },
+  });
 }
 
 app.post(
@@ -2641,6 +2698,13 @@ app.post(
           totals: computeAccountTotals(allRes.rows),
         };
       });
+      await notifyCoupleDataCreated({
+        coupleId,
+        actorPartnerId: partnerId,
+        title: '🔄 Transfer Antar Dompet',
+        body: `${partnerName} memindahkan ${formatIdrPush(numericAmount)} (${result.fromAccount.name} → ${result.toAccount.name})`,
+        data: { type: 'transfer', amount: numericAmount },
+      });
       return res.status(201).json(result);
     }
 
@@ -2673,6 +2737,13 @@ app.post(
     mem.transfers.get(coupleId).push(trObj);
 
     const hydratedAccounts = memAccounts.map(hydrateMemAccount);
+    await notifyCoupleDataCreated({
+      coupleId,
+      actorPartnerId: partnerId,
+      title: '🔄 Transfer Antar Dompet',
+      body: `${partnerName} memindahkan ${formatIdrPush(numericAmount)} (${fromAcc.name} → ${toAcc.name})`,
+      data: { type: 'transfer', amount: numericAmount },
+    });
     res.status(201).json({
       transfer: hydrateMemTransfer(trObj, coupleId),
       fromAccount: hydrateMemAccount(fromAcc),
@@ -3466,9 +3537,23 @@ app.post(
         'INSERT INTO shared_notes(id, couple_id, author_partner_id, category_id, title, content, is_pinned, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
         [noteObj.id, coupleId, authorPartnerId, noteObj.categoryId, noteObj.title, noteObj.content, noteObj.isPinned, noteObj.updatedAt]
       );
+      await notifyCoupleDataCreated({
+        coupleId,
+        actorPartnerId: authorPartnerId,
+        title: '📌 Catatan Bersama Baru',
+        body: `${authorName} menambahkan catatan "${noteObj.title}"`,
+        data: { type: 'note' },
+      });
       return res.status(201).json(noteObj);
     }
     mem.notes.get(coupleId).push(noteObj);
+    await notifyCoupleDataCreated({
+      coupleId,
+      actorPartnerId: authorPartnerId,
+      title: '📌 Catatan Bersama Baru',
+      body: `${authorName} menambahkan catatan "${noteObj.title}"`,
+      data: { type: 'note' },
+    });
     res.status(201).json(hydrateMemNote(noteObj));
   })
 );
@@ -4731,6 +4816,13 @@ app.post(
         [id, coupleId, cleanPersonName, body.direction, numericAmount, cleanNote, cleanDueDate, createdBy, createdAtIso]
       );
       const r = await pool.query(`${DEBT_SELECT_SQL} WHERE d.id = $1 AND d.couple_id = $2`, [id, coupleId]);
+      await notifyCoupleDataCreated({
+        coupleId,
+        actorPartnerId: createdBy,
+        title: '📝 Catatan Utang/Piutang Baru',
+        body: `${createdByName} mencatat ${body.direction === 'payable' ? 'utang ke' : 'piutang dari'} ${cleanPersonName} sebesar ${formatIdrPush(numericAmount)}`,
+        data: { type: 'debt', amount: numericAmount },
+      });
       return res.status(201).json(mapPgDebtRow(r.rows[0]));
     }
 
@@ -4751,6 +4843,13 @@ app.post(
       createdAtMs: Date.now(),
     };
     mem.debtLoans.get(coupleId).push(debtObj);
+    await notifyCoupleDataCreated({
+      coupleId,
+      actorPartnerId: createdBy,
+      title: '📝 Catatan Utang/Piutang Baru',
+      body: `${createdByName} mencatat ${body.direction === 'payable' ? 'utang ke' : 'piutang dari'} ${cleanPersonName} sebesar ${formatIdrPush(numericAmount)}`,
+      data: { type: 'debt', amount: numericAmount },
+    });
     res.status(201).json(hydrateMemDebtLoan(debtObj));
   })
 );

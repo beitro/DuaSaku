@@ -17,6 +17,7 @@ import { PressableButton } from '../components/PressableButton';
 import { useDuaSaku } from '../context/DuaSakuContext';
 import { COLORS, RADII, SHADOWS, SPACING, TYPOGRAPHY } from '../theme/tokens';
 import { formatMonthLabel } from '../utils/format';
+import { triggerHapticSelection } from '../utils/haptics';
 import { getStorageItem, setStorageItem } from '../utils/storage';
 
 const PREFS_STORAGE_KEY = 'duasaku_prefs_v1';
@@ -28,6 +29,7 @@ interface UserPreferences {
   budgetAlerts: boolean;
   dailyReminder: boolean;
   transactionNotifications: boolean;
+  hapticsEnabled: boolean;
 }
 
 const DEFAULT_PREFS: UserPreferences = {
@@ -37,6 +39,7 @@ const DEFAULT_PREFS: UserPreferences = {
   budgetAlerts: true,
   dailyReminder: false,
   transactionNotifications: true,
+  hapticsEnabled: true,
 };
 
 const CURRENCY_LABELS: Record<UserPreferences['currency'], string> = {
@@ -367,6 +370,25 @@ export function SettingsScreen(): React.JSX.Element {
               trackColor={{ false: COLORS.border, true: COLORS.sage }}
               thumbColor={COLORS.white}
               testID="settings-compact-switch"
+            />
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.rowItem}>
+            <View style={styles.flex1}>
+              <Text style={styles.itemTitle}>Getar Lembut (Haptic)</Text>
+              <Text style={styles.itemSub}>Getaran halus saat mengetuk tombol, tab, dan geser shortcut</Text>
+            </View>
+            <Switch
+              value={prefs.hapticsEnabled}
+              onValueChange={(v) => {
+                updatePref('hapticsEnabled', v);
+                if (v) triggerHapticSelection();
+              }}
+              trackColor={{ false: COLORS.border, true: COLORS.sage }}
+              thumbColor={COLORS.white}
+              testID="settings-haptics-switch"
             />
           </View>
         </View>

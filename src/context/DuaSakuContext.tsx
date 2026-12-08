@@ -57,7 +57,12 @@ import type {
   UpsertBudgetPayload,
 } from '../types';
 import { buildMonthlyTransactionsXlsx, triggerExportDownload } from '../utils/export';
-import { notifyTransactionEvent, setupTransactionNotifications } from '../utils/notifications';
+import { triggerHapticSuccess } from '../utils/haptics';
+import {
+  notifyPartnerJoinedEvent,
+  notifyTransactionEvent,
+  setupTransactionNotifications,
+} from '../utils/notifications';
 import { getCurrentMonthKey, getLocalTzOffset, isValidMonthKey } from '../utils/format';
 import {
   clearSession,
@@ -292,6 +297,7 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
   const syncSeqRef = useRef<number>(0);
   const seenTxIdsRef = useRef<Set<string> | null>(null);
   const seenTxMonthRef = useRef<string>(selectedMonth);
+  const seenPartnerIdsRef = useRef<Set<string> | null>(null);
   const meRef = useRef<PartnerProfile | null>(me);
   const recurringRulesRef = useRef<RecurringRule[]>(recurringRules);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -443,6 +449,19 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
             void notifyTransactionEvent(t, isFromPartner);
           }
         }
+
+        if (seenPartnerIdsRef.current === null) {
+          seenPartnerIdsRef.current = new Set(cp.partners.map((p) => p.id));
+        } else {
+          for (const p of cp.partners) {
+            if (!seenPartnerIdsRef.current.has(p.id)) {
+              seenPartnerIdsRef.current.add(p.id);
+              if (!prevMe || p.id !== prevMe.id) {
+                void notifyPartnerJoinedEvent(p.name, cp.coupleName);
+              }
+            }
+          }
+        }
       } catch (err) {
         if (seq !== syncSeqRef.current) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -463,6 +482,7 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
   useEffect(() => {
     if (!token) {
       seenTxIdsRef.current = null;
+      seenPartnerIdsRef.current = null;
       setHydrating(false);
       return;
     }
@@ -711,6 +731,7 @@ const [sharedToken, setSharedToken] = useState<string | null>(null);
       setLoading(true);
       try {
         const created = await duaSakuApi.createTransaction(authToken, payload);
+        triggerHapticSuccess();
         await syncAll(authToken, selectedMonth);
         showSuccess('Transaksi berhasil dicatat.');
         return created;

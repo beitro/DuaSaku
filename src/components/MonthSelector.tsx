@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
 import { formatMonthLabel, getCurrentMonthKey, shiftMonthKey } from '../utils/format';
+import { triggerHapticSelection } from '../utils/haptics';
 
 export interface MonthSelectorProps {
   month: string;
@@ -23,7 +24,10 @@ export function MonthSelector({
     <View style={styles.wrapper} testID={`${testIDPrefix}-selector`}>
       <TouchableOpacity
         style={[styles.navBtn, disabled && styles.navBtnDisabled]}
-        onPress={() => onChangeMonth(shiftMonthKey(month, -1))}
+        onPress={() => {
+          triggerHapticSelection();
+          onChangeMonth(shiftMonthKey(month, -1));
+        }}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Bulan sebelumnya"
@@ -42,7 +46,10 @@ export function MonthSelector({
           {!isCurrentMonth && (
             <TouchableOpacity
               style={styles.todayPill}
-              onPress={() => onChangeMonth(currentMonth)}
+              onPress={() => {
+                triggerHapticSelection();
+                onChangeMonth(currentMonth);
+              }}
               disabled={disabled}
               accessibilityRole="button"
               accessibilityLabel="Kembali ke bulan ini"
@@ -56,7 +63,10 @@ export function MonthSelector({
 
       <TouchableOpacity
         style={[styles.navBtn, disabled && styles.navBtnDisabled]}
-        onPress={() => onChangeMonth(shiftMonthKey(month, 1))}
+        onPress={() => {
+          triggerHapticSelection();
+          onChangeMonth(shiftMonthKey(month, 1));
+        }}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Bulan berikutnya"

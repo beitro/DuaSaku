@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useDuaSaku } from '../context/DuaSakuContext';
 import { DashboardHero } from '../components/DashboardHero';
 import { DonutChart, type DonutSlice } from '../components/DonutChart';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
 import type { TransactionType } from '../types';
 import { formatMonthLabel, formatRp } from '../utils/format';
+import { triggerHapticSelection } from '../utils/haptics';
 
 const CHART_PALETTE = [
   '#C86446',
@@ -29,9 +31,51 @@ function formatCompactChartTotal(n: number): string {
   return formatRp(n);
 }
 
+interface AnimatedProgressBarProps {
+  percent: number;
+  color: string;
+}
+
+function AnimatedProgressBar({ percent, color }: AnimatedProgressBarProps): React.JSX.Element {
+  const reduceMotion = useReduceMotion();
+  const clamped = Math.min(100, Math.max(2, Math.round(percent)));
+  const anim = useRef(new Animated.Value(reduceMotion ? clamped : 0)).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      anim.setValue(clamped);
+      return;
+    }
+    anim.setValue(0);
+    Animated.timing(anim, {
+      toValue: clamped,
+      duration: 460,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [clamped, reduceMotion, anim]);
+
+  const widthInterpolated = anim.interpolate({
+    inputRange: [0, 100],
+    outputRange: ['0%', '100%'],
+  });
+
+  return (
+    <View style={styles.track}>
+      <Animated.View
+        style={[
+          styles.fill,
+          { width: widthInterpolated, backgroundColor: color },
+        ]}
+      />
+    </View>
+  );
+}
+
 export function AnalyticsScreen(): React.JSX.Element {
   const { selectedMonth, analytics } = useDuaSaku();
   const [chartType, setChartType] = useState<TransactionType>('expense');
+  const [focusedCategoryId, setFocusedCategoryId] = useState<string | null>(null);
 
   const totals = analytics?.totals ?? {
     totalIncome: 0,
@@ -62,7 +106,6 @@ export function AnalyticsScreen(): React.JSX.Element {
       .filter((item) => item.value > 0)
       .sort((a, b) => b.value - a.value);
 
-    // Ensure distinct colors if multiple categories share the exact same fallback color
     const usedColors = new Set<string>();
     const coloredItems = items.map((item, idx) => {
       let c = item.sliceColor;
@@ -108,6 +151,19 @@ export function AnalyticsScreen(): React.JSX.Element {
     };
   }, [analytics?.byCategory, activeTotal, chartType]);
 
+  const handleToggleType = (nextType: TransactionType) => {
+    if (chartType === nextType) return;
+    triggerHapticSelection();
+    setFocusedCategoryId(null);
+    setChartType(nextType);
+  };
+
+  const handleSelectCategory = (categoryId: string) => {
+    if (categoryId === 'other') return;
+    triggerHapticSelection();
+    setFocusedCategoryId((prev) => (prev === categoryId ? null : categoryId));
+  };
+
   return (
     <View style={styles.container} testID="analytics-screen">
       {/* Monthly Overview */}
@@ -139,7 +195,7 @@ export function AnalyticsScreen(): React.JSX.Element {
             styles.segmentBtn,
             chartType === 'expense' && styles.segmentExpenseActive,
           ]}
-          onPress={() => setChartType('expense')}
+          onPress={() => handleToggleType('expense')}
           accessibilityRole="button"
           testID="analytics-type-expense"
         >
@@ -157,7 +213,7 @@ export function AnalyticsScreen(): React.JSX.Element {
             styles.segmentBtn,
             chartType === 'income' && styles.segmentIncomeActive,
           ]}
-          onPress={() => setChartType('income')}
+          onPress={() => handleToggleType('income')}
           accessibilityRole="button"
           testID="analytics-type-income"
         >
@@ -179,6 +235,7 @@ export function AnalyticsScreen(): React.JSX.Element {
             slices={chartSlices}
             totalLabel={formatCompactChartTotal(activeTotal)}
             subLabel={chartType === 'expense' ? 'Total Keluar' : 'Total Masuk'}
+            activeKey={focusedCategoryId}
           />
 
           <View style={styles.legendCol}>
@@ -188,22 +245,31 @@ export function AnalyticsScreen(): React.JSX.Element {
                 {formatMonthLabel(selectedMonth)}.
               </Text>
             ) : (
-              legendItems.map((item) => (
-                <View key={item.key} style={styles.legendRow}>
-                  <View style={styles.legendLeft}>
-                    <View
-                      style={[
-                        styles.legendRing,
-                        { borderColor: item.color },
-                      ]}
-                    />
-                    <Text style={styles.legendLabel} numberOfLines={1}>
-                      {item.label}
-                    </Text>
-                  </View>
-                  <Text style={styles.legendPct}>{item.percent.toFixed(1)}%</Text>
-                </View>
-              ))
+              legendItems.map((item) => {
+                const isSelected = focusedCategoryId === item.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.legendRow, isSelected && styles.legendRowSelected]}
+                    onPress={() => handleSelectCategory(item.key)}
+                    activeOpacity={0.75}
+                    disabled={item.key === 'other'}
+                  >
+                    <View style={styles.legendLeft}>
+                      <View
+                        style={[
+                          styles.legendRing,
+                          { borderColor: item.color },
+                        ]}
+                      />
+                      <Text style={styles.legendLabel} numberOfLines={1}>
+                        {item.label}
+                      </Text>
+                    </View>
+                    <Text style={styles.legendPct}>{item.percent.toFixed(1)}%</Text>
+                  </TouchableOpacity>
+                );
+              })
             )}
           </View>
         </View>
@@ -223,9 +289,15 @@ export function AnalyticsScreen(): React.JSX.Element {
         </View>
       ) : (
         rankedCategories.map((cat) => {
-          const barWidth = Math.min(100, Math.max(2, Math.round(cat.percent)));
+          const isSelected = focusedCategoryId === cat.categoryId;
           return (
-            <View key={cat.categoryId} style={styles.card} testID={`analytics-cat-${cat.categoryId}`}>
+            <TouchableOpacity
+              key={cat.categoryId}
+              style={[styles.card, isSelected && styles.cardFocused]}
+              onPress={() => handleSelectCategory(cat.categoryId)}
+              activeOpacity={0.85}
+              testID={`analytics-cat-${cat.categoryId}`}
+            >
               <View style={styles.rowBetween}>
                 <View style={styles.catLeft}>
                   <View style={[styles.catIconCircle, { backgroundColor: `${cat.sliceColor}22` }]}>
@@ -243,19 +315,12 @@ export function AnalyticsScreen(): React.JSX.Element {
                   {formatRp(cat.value)}
                 </Text>
               </View>
-              <View style={styles.track}>
-                <View
-                  style={[
-                    styles.fill,
-                    { width: `${barWidth}%`, backgroundColor: cat.sliceColor },
-                  ]}
-                />
-              </View>
+              <AnimatedProgressBar percent={cat.percent} color={cat.sliceColor} />
               <View style={styles.rowBetween}>
                 <Text style={styles.mutedText}>{cat.transactionCount} transaksi</Text>
                 <Text style={styles.pctBadge}>{cat.percent.toFixed(2)}%</Text>
               </View>
-            </View>
+            </TouchableOpacity>
           );
         })
       )}
@@ -308,18 +373,21 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.heroIncome,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   kpiExpense: {
     fontSize: 15,
     fontWeight: '800',
     color: COLORS.heroExpense,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   kpiLight: {
     fontSize: 15,
     fontWeight: '800',
     color: COLORS.textOnDark,
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   segmentWrap: {
     flexDirection: 'row',
@@ -340,9 +408,11 @@ const styles = StyleSheet.create({
   },
   segmentExpenseActive: {
     backgroundColor: COLORS.terracottaBtn,
+    ...SHADOWS.card,
   },
   segmentIncomeActive: {
     backgroundColor: COLORS.sageBtn,
+    ...SHADOWS.card,
   },
   segmentText: {
     fontSize: 13,
@@ -368,13 +438,19 @@ const styles = StyleSheet.create({
   },
   legendCol: {
     flex: 1,
-    gap: 8,
+    gap: 6,
   },
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 6,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+    borderRadius: RADII.sm,
+  },
+  legendRowSelected: {
+    backgroundColor: COLORS.warmSand,
   },
   legendLeft: {
     flexDirection: 'row',
@@ -399,6 +475,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   emptyLegendText: {
     fontSize: 12,
@@ -420,6 +497,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     marginBottom: SPACING.sm,
     ...SHADOWS.card,
+  },
+  cardFocused: {
+    borderColor: COLORS.terracotta,
+    borderWidth: 1.5,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -454,16 +535,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: COLORS.terracottaDark,
+    fontVariant: ['tabular-nums'],
   },
   incomeAmountText: {
     fontSize: 14,
     fontWeight: '800',
     color: COLORS.sageDark,
+    fontVariant: ['tabular-nums'],
   },
   pctBadge: {
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   track: {
     height: 8,

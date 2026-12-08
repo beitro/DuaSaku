@@ -32,6 +32,7 @@ import { TransactionsScreen } from './src/screens/TransactionsScreen';
 import { useReduceMotion } from './src/hooks/useReduceMotion';
 import { COLORS, MOTION, RADII, SPACING } from './src/theme/tokens';
 import type { TabKey } from './src/types';
+import { triggerHapticLight, triggerHapticSelection } from './src/utils/haptics';
 
 const PRIMARY_TABS: ReadonlyArray<{ key: TabKey; label: string; icon: string }> = [
   { key: 'dashboard', label: 'Ringkas', icon: '🏠' },
@@ -294,7 +295,10 @@ function AppContent(): React.JSX.Element {
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={styles.addTxBtn}
-              onPress={() => openNewTransaction('expense')}
+              onPress={() => {
+                triggerHapticLight();
+                openNewTransaction('expense');
+              }}
               accessibilityRole="button"
               testID="header-add-tx-btn"
             >
@@ -367,7 +371,10 @@ function AppContent(): React.JSX.Element {
             <TouchableOpacity
               key={tab.key}
               style={[styles.tabItem, selected && styles.tabItemActive]}
-              onPress={() => setActiveTab(tab.key)}
+              onPress={() => {
+                if (!selected) triggerHapticSelection();
+                setActiveTab(tab.key);
+              }}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               testID={`tab-${tab.key}`}

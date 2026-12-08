@@ -4,6 +4,7 @@ import { useDuaSaku } from '../context/DuaSakuContext';
 import { DashboardHero, HeroStatRow } from '../components/DashboardHero';
 import { COLORS, QUICK_AMOUNT_PRESETS, RADII, SHADOWS, SPACING } from '../theme/tokens';
 import { formatMonthLabel, formatRp } from '../utils/format';
+import { triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
 
 export function DashboardScreen(): React.JSX.Element {
   const {
@@ -43,14 +44,20 @@ export function DashboardScreen(): React.JSX.Element {
         <View style={styles.actionsRow}>
           <TouchableOpacity
             style={styles.expenseBtn}
-            onPress={() => openNewTransaction('expense')}
+            onPress={() => {
+              triggerHapticLight();
+              openNewTransaction('expense');
+            }}
             testID="stub-quick-expense-btn"
           >
             <Text style={styles.btnText}>- Pengeluaran</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.incomeBtn}
-            onPress={() => openNewTransaction('income')}
+            onPress={() => {
+              triggerHapticLight();
+              openNewTransaction('income');
+            }}
             testID="stub-quick-income-btn"
           >
             <Text style={styles.btnText}>+ Masukkan ke Saku</Text>
@@ -58,12 +65,20 @@ export function DashboardScreen(): React.JSX.Element {
         </View>
 
         <Text style={styles.presetLabel}>Input Nominal Instan (Pengeluaran)</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.presetRow}
+          onScrollBeginDrag={() => triggerHapticSelection()}
+        >
           {QUICK_AMOUNT_PRESETS.map((p) => (
             <TouchableOpacity
               key={p.label}
               style={styles.presetChip}
-              onPress={() => openNewTransaction('expense', p.amount)}
+              onPress={() => {
+                triggerHapticLight();
+                openNewTransaction('expense', p.amount);
+              }}
               testID={`dash-preset-${p.amount}`}
             >
               <Text style={styles.presetChipText}>- {p.label}</Text>

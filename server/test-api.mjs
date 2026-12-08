@@ -1836,17 +1836,27 @@ try {
       method: 'POST',
       body: { categoryId: catId, type: 'expense', amount: 75000, note: 'Makan siang' },
     });
+
+    // Also verify partner-join push notification
+    const partnerCouple = await req('/api/couple', { token: loginA.token });
+    await req('/api/couples/join', {
+      method: 'POST',
+      body: { inviteCode: partnerCouple.inviteCode, partnerName: 'Partner Join Uji' },
+    });
   } finally {
     globalThis.fetch = origFetch;
   }
 
-  assert.equal(capturedPushBatches.length, 2);
+  assert.equal(capturedPushBatches.length, 3);
   assert.equal(capturedPushBatches[0][0].to, pushTokenB);
   assert.ok(capturedPushBatches[0][0].title.includes('Uang Masuk'));
   assert.ok(capturedPushBatches[0][0].body.includes('Rp 500.000'));
   assert.equal(capturedPushBatches[1][0].to, pushTokenB);
   assert.ok(capturedPushBatches[1][0].title.includes('Uang Keluar'));
   assert.ok(capturedPushBatches[1][0].body.includes('Rp 75.000'));
+  assert.equal(capturedPushBatches[2][0].to, pushTokenA);
+  assert.ok(capturedPushBatches[2][0].title.includes('Pasangan Bergabung'));
+  assert.ok(capturedPushBatches[2][0].body.includes('Partner Join Uji'));
 
   assert.equal(
     (await req('/api/push-tokens', { token: regB.token, method: 'DELETE', body: { token: pushTokenB } })).ok,

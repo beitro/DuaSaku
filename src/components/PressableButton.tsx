@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import type { TextStyle, ViewStyle } from 'react-native';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { COLORS, MOTION } from '../theme/tokens';
+import { triggerHapticLight } from '../utils/haptics';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -80,6 +81,7 @@ export const PressableButton = React.forwardRef<React.ComponentRef<typeof Pressa
 
   const handlePressIn = () => {
     if (disabled || disableFeedback) return;
+    triggerHapticLight();
     scaleAnim.stopAnimation();
     opacityAnim.stopAnimation();
 
