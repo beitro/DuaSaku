@@ -36,6 +36,7 @@ import type { TabKey } from './src/types';
 const PRIMARY_TABS: ReadonlyArray<{ key: TabKey; label: string; icon: string }> = [
   { key: 'dashboard', label: 'Ringkas', icon: '🏠' },
   { key: 'transactions', label: 'Transaksi', icon: '🧾' },
+  { key: 'analytics', label: 'Grafik', icon: '📊' },
   { key: 'budgets', label: 'Anggaran', icon: '🎯' },
   { key: 'settings', label: 'Pengaturan', icon: '⚙️' },
 ];
