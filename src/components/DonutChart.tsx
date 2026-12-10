@@ -84,6 +84,8 @@ export function DonutChart({
 
   return (
     <Animated.View
+      accessible={true}
+      accessibilityLabel={`${subLabel} ${totalLabel}`}
       style={[
         styles.wrap,
         { width: size, height: size, transform: [{ scale: scaleAnim }] },

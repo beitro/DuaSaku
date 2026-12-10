@@ -1,13 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  BackHandler,
+  Easing,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useDuaSaku } from '../context/DuaSakuContext';
+import { DailyTrendChart } from '../components/DailyTrendChart';
 import { DashboardHero } from '../components/DashboardHero';
 import { DonutChart, type DonutSlice } from '../components/DonutChart';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
+import { COLORS, MOTION, RADII, SHADOWS, SPACING } from '../theme/tokens';
 import type { TransactionType } from '../types';
-import { formatMonthLabel, formatRp } from '../utils/format';
-import { triggerHapticSelection } from '../utils/haptics';
+import {
+  formatMonthLabel,
+  formatRp,
+  formatShortDateId,
+  getLocalTzOffset,
+} from '../utils/format';
+import { triggerHapticLight, triggerHapticSelection } from '../utils/haptics';
 
 const CHART_PALETTE = [
   '#C86446',
@@ -29,6 +43,14 @@ function formatCompactChartTotal(n: number): string {
     return `Rp ${(n / 1_000_000).toFixed(2).replace('.', ',')} jt`;
   }
   return formatRp(n);
+}
+
+function getDaysInMonth(monthKey: string): number {
+  const [yStr, mStr] = monthKey.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m) return 30;
+  return new Date(y, m, 0).getDate();
 }
 
 interface AnimatedProgressBarProps {
@@ -73,9 +95,41 @@ function AnimatedProgressBar({ percent, color }: AnimatedProgressBarProps): Reac
 }
 
 export function AnalyticsScreen(): React.JSX.Element {
-  const { selectedMonth, analytics } = useDuaSaku();
+  const { selectedMonth, analytics, transactions } = useDuaSaku();
   const [chartType, setChartType] = useState<TransactionType>('expense');
   const [focusedCategoryId, setFocusedCategoryId] = useState<string | null>(null);
+  const [detailCategoryId, setDetailCategoryId] = useState<string | null>(null);
+  const [detailSort, setDetailSort] = useState<'amount' | 'date'>('amount');
+
+  const reduceMotion = useReduceMotion();
+  const detailOpacity = useRef(new Animated.Value(1)).current;
+  const detailTranslateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!detailCategoryId) return;
+    if (reduceMotion) {
+      detailOpacity.setValue(1);
+      detailTranslateY.setValue(0);
+    } else {
+      detailOpacity.setValue(0);
+      detailTranslateY.setValue(10);
+      Animated.timing(detailOpacity, {
+        toValue: 1,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+      Animated.spring(detailTranslateY, {
+        toValue: 0,
+        ...MOTION.easing.springFluid,
+      }).start();
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDetailCategoryId(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [detailCategoryId, reduceMotion, detailOpacity, detailTranslateY]);
 
   const totals = analytics?.totals ?? {
     totalIncome: 0,
@@ -151,18 +205,215 @@ export function AnalyticsScreen(): React.JSX.Element {
     };
   }, [analytics?.byCategory, activeTotal, chartType]);
 
+  const detailCategory = useMemo(
+    () => rankedCategories.find((c) => c.categoryId === detailCategoryId) ?? null,
+    [rankedCategories, detailCategoryId]
+  );
+
+  const { detailTransactions, dailySeries, detailTotal, daysInMonth } = useMemo(() => {
+    const days = getDaysInMonth(selectedMonth);
+    const daily = new Array<number>(days).fill(0);
+    if (!detailCategoryId) {
+      return { detailTransactions: [], dailySeries: daily, detailTotal: 0, daysInMonth: days };
+    }
+
+    const tzOffsetMin = getLocalTzOffset();
+    const filtered = transactions.filter(
+      (tx) => tx.categoryId === detailCategoryId && tx.type === chartType
+    );
+
+    let sum = 0;
+    for (const tx of filtered) {
+      sum += Number(tx.amount) || 0;
+      const localDate = new Date(new Date(tx.occurredAt).getTime() + tzOffsetMin * 60_000);
+      const dayOfMonth = localDate.getUTCDate();
+      if (dayOfMonth >= 1 && dayOfMonth <= days) {
+        daily[dayOfMonth - 1] += Number(tx.amount) || 0;
+      }
+    }
+
+    const sorted = [...filtered].sort((a, b) => {
+      if (detailSort === 'amount') {
+        return Number(b.amount) - Number(a.amount);
+      }
+      return new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime();
+    });
+
+    return {
+      detailTransactions: sorted,
+      dailySeries: daily,
+      detailTotal: sum,
+      daysInMonth: days,
+    };
+  }, [detailCategoryId, selectedMonth, transactions, chartType, detailSort]);
+
   const handleToggleType = (nextType: TransactionType) => {
     if (chartType === nextType) return;
     triggerHapticSelection();
     setFocusedCategoryId(null);
+    setDetailCategoryId(null);
     setChartType(nextType);
   };
 
-  const handleSelectCategory = (categoryId: string) => {
+  const handleSelectLegend = (categoryId: string) => {
     if (categoryId === 'other') return;
     triggerHapticSelection();
     setFocusedCategoryId((prev) => (prev === categoryId ? null : categoryId));
   };
+
+  const handleOpenDetail = (categoryId: string) => {
+    triggerHapticLight();
+    setDetailCategoryId(categoryId);
+  };
+
+  if (detailCategory) {
+    const avgPerDay = Math.round(detailTotal / Math.max(1, daysInMonth));
+    const accent = detailCategory.sliceColor;
+
+    return (
+      <Animated.View
+        style={[
+          styles.container,
+          { opacity: detailOpacity, transform: [{ translateY: detailTranslateY }] },
+        ]}
+        testID="analytics-detail-screen"
+      >
+        {/* Detail Header */}
+        <View style={styles.detailHeader}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => {
+              triggerHapticSelection();
+              setDetailCategoryId(null);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke ringkasan grafik"
+            testID="analytics-detail-back"
+          >
+            <Text style={styles.backBtnText}>‹ Kembali</Text>
+          </TouchableOpacity>
+          <View style={styles.detailTitleWrap}>
+            <Text style={styles.detailTitle} numberOfLines={1}>
+              {detailCategory.icon} {detailCategory.categoryName}
+            </Text>
+          </View>
+          <View style={styles.monthPill}>
+            <Text style={styles.monthPillText}>{formatMonthLabel(selectedMonth)}</Text>
+          </View>
+        </View>
+
+        {/* Daily Trend Card */}
+        <View style={styles.chartCard} testID="analytics-detail-chart-card">
+          <View style={styles.detailKpiRow}>
+            <View>
+              <Text style={styles.detailKpiLabel}>Total {chartType === 'expense' ? 'Keluar' : 'Masuk'}</Text>
+              <Text
+                style={
+                  chartType === 'expense' ? styles.detailTotalExpense : styles.detailTotalIncome
+                }
+              >
+                {formatRp(detailTotal)}
+              </Text>
+            </View>
+            <View style={styles.detailKpiRight}>
+              <Text style={styles.detailKpiLabel}>Rata-rata / hari</Text>
+              <Text style={styles.detailAvgText}>{formatRp(avgPerDay)}</Text>
+            </View>
+          </View>
+
+          <DailyTrendChart
+            month={selectedMonth}
+            dailyValues={dailySeries}
+            accentColor={accent}
+          />
+        </View>
+
+        {/* Sort Header */}
+        <View style={styles.detailListHeader}>
+          <Text style={styles.sectionTitleNoMargin}>
+            {chartType === 'expense' ? 'Pengeluaran' : 'Masuk ke Saku'} ({detailTransactions.length})
+          </Text>
+          <View style={styles.sortPillWrap}>
+            <TouchableOpacity
+              style={[styles.sortBtn, detailSort === 'amount' && styles.sortBtnActive]}
+              onPress={() => {
+                if (detailSort !== 'amount') {
+                  triggerHapticSelection();
+                  setDetailSort('amount');
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: detailSort === 'amount' }}
+              accessibilityLabel="Urutkan dari nominal terbesar"
+              testID="analytics-sort-amount"
+            >
+              <Text style={[styles.sortText, detailSort === 'amount' && styles.sortTextActive]}>
+                Terbesar
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.sortBtn, detailSort === 'date' && styles.sortBtnActive]}
+              onPress={() => {
+                if (detailSort !== 'date') {
+                  triggerHapticSelection();
+                  setDetailSort('date');
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: detailSort === 'date' }}
+              accessibilityLabel="Urutkan dari tanggal terbaru"
+              testID="analytics-sort-date"
+            >
+              <Text style={[styles.sortText, detailSort === 'date' && styles.sortTextActive]}>
+                Terbaru
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Individual Transactions */}
+        {detailTransactions.length === 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.mutedText}>Belum ada transaksi pada kategori ini di bulan terpilih.</Text>
+          </View>
+        ) : (
+          detailTransactions.map((tx) => {
+            const pct = detailTotal > 0 ? (Number(tx.amount) / detailTotal) * 100 : 0;
+            return (
+              <View key={tx.id} style={styles.card} testID={`analytics-detail-tx-${tx.id}`}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.catLeft}>
+                    <View style={[styles.catIconCircle, { backgroundColor: `${accent}22` }]}>
+                      <Text style={styles.catIconText}>{detailCategory.icon}</Text>
+                    </View>
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {tx.note || detailCategory.categoryName}
+                    </Text>
+                  </View>
+                  <Text
+                    style={
+                      chartType === 'expense' ? styles.expenseAmountText : styles.incomeAmountText
+                    }
+                  >
+                    {formatRp(tx.amount)}
+                  </Text>
+                </View>
+
+                <AnimatedProgressBar percent={pct} color={accent} />
+
+                <View style={styles.rowBetween}>
+                  <Text style={styles.mutedText}>
+                    {formatShortDateId(tx.occurredAt)} · {tx.partnerName}
+                  </Text>
+                  <Text style={styles.pctBadge}>{pct.toFixed(2)}%</Text>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </Animated.View>
+    );
+  }
 
   return (
     <View style={styles.container} testID="analytics-screen">
@@ -197,6 +448,7 @@ export function AnalyticsScreen(): React.JSX.Element {
           ]}
           onPress={() => handleToggleType('expense')}
           accessibilityRole="button"
+          accessibilityState={{ selected: chartType === 'expense' }}
           testID="analytics-type-expense"
         >
           <Text
@@ -215,6 +467,7 @@ export function AnalyticsScreen(): React.JSX.Element {
           ]}
           onPress={() => handleToggleType('income')}
           accessibilityRole="button"
+          accessibilityState={{ selected: chartType === 'income' }}
           testID="analytics-type-income"
         >
           <Text
@@ -251,9 +504,13 @@ export function AnalyticsScreen(): React.JSX.Element {
                   <TouchableOpacity
                     key={item.key}
                     style={[styles.legendRow, isSelected && styles.legendRowSelected]}
-                    onPress={() => handleSelectCategory(item.key)}
+                    onPress={() => handleSelectLegend(item.key)}
                     activeOpacity={0.75}
                     disabled={item.key === 'other'}
+                    hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected, disabled: item.key === 'other' }}
+                    accessibilityLabel={`${item.label}, ${item.percent.toFixed(1)} persen`}
                   >
                     <View style={styles.legendLeft}>
                       <View
@@ -294,8 +551,11 @@ export function AnalyticsScreen(): React.JSX.Element {
             <TouchableOpacity
               key={cat.categoryId}
               style={[styles.card, isSelected && styles.cardFocused]}
-              onPress={() => handleSelectCategory(cat.categoryId)}
+              onPress={() => handleOpenDetail(cat.categoryId)}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={`${cat.categoryName}, ${formatRp(cat.value)}, ${cat.percent.toFixed(1)} persen, ${cat.transactionCount} transaksi`}
+              accessibilityHint="Ketuk untuk melihat tren harian dan daftar transaksi"
               testID={`analytics-cat-${cat.categoryId}`}
             >
               <View style={styles.rowBetween}>
@@ -317,7 +577,7 @@ export function AnalyticsScreen(): React.JSX.Element {
               </View>
               <AnimatedProgressBar percent={cat.percent} color={cat.sliceColor} />
               <View style={styles.rowBetween}>
-                <Text style={styles.mutedText}>{cat.transactionCount} transaksi</Text>
+                <Text style={styles.mutedText}>{cat.transactionCount} transaksi · Ketuk untuk detail ›</Text>
                 <Text style={styles.pctBadge}>{cat.percent.toFixed(2)}%</Text>
               </View>
             </TouchableOpacity>
@@ -355,6 +615,122 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.xl,
+  },
+  detailHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
+    gap: 8,
+  },
+  backBtn: {
+    backgroundColor: COLORS.warmSand,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  backBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  detailTitleWrap: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  detailTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  monthPill: {
+    backgroundColor: COLORS.terracottaSoft,
+    borderRadius: RADII.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  monthPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.terracottaDark,
+  },
+  detailKpiRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.sm,
+  },
+  detailKpiRight: {
+    alignItems: 'flex-end',
+  },
+  detailKpiLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  detailTotalExpense: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.terracottaDark,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
+  detailTotalIncome: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.sageDark,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
+  detailAvgText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    fontVariant: ['tabular-nums'],
+    marginTop: 2,
+  },
+  detailListHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+    marginTop: SPACING.xs,
+    gap: 8,
+  },
+  sectionTitleNoMargin: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  sortPillWrap: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.warmSand,
+    borderRadius: RADII.pill,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  sortBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: RADII.pill,
+  },
+  sortBtnActive: {
+    backgroundColor: COLORS.heroCocoa,
+  },
+  sortText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  sortTextActive: {
+    color: COLORS.white,
   },
   kpiGrid: {
     flexDirection: 'row',
@@ -401,6 +777,7 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
+    minHeight: 44,
     paddingVertical: 10,
     borderRadius: RADII.pill,
     alignItems: 'center',
@@ -445,7 +822,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 6,
-    paddingVertical: 3,
+    minHeight: 36,
+    paddingVertical: 6,
     paddingHorizontal: 6,
     borderRadius: RADII.sm,
   },
