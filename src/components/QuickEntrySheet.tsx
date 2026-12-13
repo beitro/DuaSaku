@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDuaSaku } from '../context/DuaSakuContext';
 import { useKeyboardHeight } from '../hooks/useKeyboardVisible';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -25,7 +26,7 @@ import {
   SHADOWS,
   SPACING,
 } from '../theme/tokens';
-import type { QuickPreset, TransactionType } from '../types';
+import type { TransactionType } from '../types';
 import {
   formatRp,
   isValidDateInput,
@@ -44,7 +45,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
     closeQuickEntry,
     categories,
     accounts,
-    quickPresets,
     selectedMonth,
     createCategory,
     createTransaction,
@@ -56,6 +56,7 @@ export function QuickEntrySheet(): React.JSX.Element | null {
     showSuccess,
   } = useDuaSaku();
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
 
   const [type, setType] = useState<TransactionType>('expense');
@@ -314,16 +315,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
     });
   };
 
-  const applyQuickPreset = (preset: QuickPreset) => {
-    setType(preset.type);
-    setAmountInput(String(Math.round(preset.amount)));
-    if (preset.categoryId) setCategoryId(preset.categoryId);
-    if (preset.accountId) setAccountId(preset.accountId);
-    if (preset.note) setNote(preset.note);
-    setShowCalculator(false);
-    setFormError(null);
-  };
-
   const handleParseReceipt = async () => {
     const trimmed = receiptText.trim();
     if (!trimmed) {
@@ -405,14 +396,18 @@ export function QuickEntrySheet(): React.JSX.Element | null {
           styles.backdrop,
           Platform.OS === 'web' ? { minHeight: height } : undefined,
           { opacity: backdropOpacity },
-          keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+          keyboardHeight > 0
+            ? { paddingBottom: keyboardHeight }
+            : insets.bottom > 0
+              ? { paddingBottom: insets.bottom + SPACING.sm }
+              : null,
         ]}
       >
           <Animated.View
             style={[
               styles.card,
               {
-                maxHeight: Math.max(280, height - SPACING.lg * 2),
+                maxHeight: Math.max(280, height - insets.top - insets.bottom - SPACING.lg * 2),
                 opacity: sheetOpacity,
                 transform: [{ translateY: sheetTranslateY }],
               },
@@ -465,27 +460,6 @@ export function QuickEntrySheet(): React.JSX.Element | null {
                 </Text>
               </TouchableOpacity>
             </View>
-
-            {/* 1-Tap Quick Presets */}
-            {quickPresets.length > 0 && quickEntry.mode === 'create' && (
-              <View style={styles.quickPresetsBlock}>
-                <Text style={styles.label}>Template Cepat 1-Tap</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presetRow}>
-                  {quickPresets.map((p) => (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={styles.templateChip}
-                      onPress={() => applyQuickPreset(p)}
-                      testID={`quick-template-${p.id}`}
-                    >
-                      <Text style={styles.templateChipText}>
-                        {p.categoryIcon || '⚡'} {p.label} · {formatRp(p.amount)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
 
             {/* Amount & Presets */}
             <View style={styles.labelActionRow}>
@@ -1046,23 +1020,6 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontWeight: '800',
     fontSize: 14,
-  },
-  quickPresetsBlock: {
-    marginBottom: SPACING.xs,
-  },
-  templateChip: {
-    backgroundColor: COLORS.ochreSoft,
-    borderWidth: 1,
-    borderColor: COLORS.ochre,
-    borderRadius: RADII.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    marginRight: SPACING.xs + 2,
-  },
-  templateChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.ochreDark,
   },
   labelActionRow: {
     flexDirection: 'row',

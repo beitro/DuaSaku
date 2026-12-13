@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDuaSaku } from '../context/DuaSakuContext';
 import { useKeyboardHeight } from '../hooks/useKeyboardVisible';
 import { COLORS, RADII, SHADOWS, SPACING } from '../theme/tokens';
@@ -35,6 +36,7 @@ export function ProfileExportModal({
     exportMonthlyReport,
   } = useDuaSaku();
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
 
   const [coupleName, setCoupleName] = useState('');
@@ -100,7 +102,11 @@ export function ProfileExportModal({
         style={[
           styles.backdrop,
           Platform.OS === 'web' ? { minHeight: height } : undefined,
-          keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+          keyboardHeight > 0
+            ? { paddingBottom: keyboardHeight }
+            : insets.bottom > 0
+              ? { paddingBottom: insets.bottom + SPACING.md }
+              : null,
         ]}
       >
         <ScrollView

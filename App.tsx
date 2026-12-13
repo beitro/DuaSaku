@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { AppFrame } from './src/components/AppFrame';
 import { AppLockGate } from './src/components/AppLockGate';
 import { ConfirmModal } from './src/components/ConfirmModal';
@@ -414,11 +415,13 @@ function AppContent(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   return (
-    <DuaSakuProvider>
-      <AppLockGate>
-        <AppContent />
-      </AppLockGate>
-    </DuaSakuProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <DuaSakuProvider>
+        <AppLockGate>
+          <AppContent />
+        </AppLockGate>
+      </DuaSakuProvider>
+    </SafeAreaProvider>
   );
 }
 

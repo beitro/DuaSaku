@@ -26,7 +26,8 @@
             "buildToolsVersion": "37.0.0"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "android": {
       "package": "com.duasaku.couplefinance",

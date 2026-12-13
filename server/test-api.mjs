@@ -985,6 +985,7 @@ try {
   const stubRequire = (id) => {
     if (id === 'react-native') return { Platform: { OS: 'web' }, Share: {} };
     if (id === 'expo-file-system') return { File: class {}, Paths: {} };
+    if (id === 'expo-sharing') return { isAvailableAsync: async () => false, shareAsync: async () => {} };
     if (id === 'xlsx') return { utils: {}, write: () => new ArrayBuffer(0) };
     throw new Error(`Unexpected import in src/utils/export.ts: ${id}`);
   };

@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
 import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import * as XLSX from 'xlsx';
 import type {
   AccountTransfer,
@@ -140,13 +141,27 @@ export async function triggerExportDownload(
     return;
   }
 
-  const file = new File(Paths.document, filename);
-  if (!file.exists) {
-    file.create({ intermediates: true, overwrite: true });
+  const file = new File(Paths.cache, filename);
+  file.create({ intermediates: true, overwrite: true });
+  await file.write(content);
+
+  if (await Sharing.isAvailableAsync()) {
+    const uti =
+      mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ? 'org.openxmlformats.spreadsheetml.sheet'
+        : mimeType.startsWith('text/csv')
+          ? 'public.comma-separated-values-text'
+          : undefined;
+    await Sharing.shareAsync(file.uri, {
+      mimeType,
+      dialogTitle: filename,
+      UTI: uti,
+    });
+    return;
   }
-  file.writeSync(content);
+
   await Share.share({
     title: filename,
-    url: file.uri,
+    message: typeof content === 'string' ? content : `Ekspor file: ${file.uri}`,
   });
 }

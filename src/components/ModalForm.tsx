@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from '../hooks/useKeyboardVisible';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { PressableButton } from './PressableButton';
@@ -50,6 +51,7 @@ export function ModalForm({
   cancelTestID,
 }: ModalFormProps): React.JSX.Element | null {
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
   const reduceMotion = useReduceMotion();
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -148,7 +150,11 @@ export function ModalForm({
           styles.backdrop,
           Platform.OS === 'web' ? { minHeight: height } : undefined,
           { opacity: backdropOpacity },
-          keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+          keyboardHeight > 0
+            ? { paddingBottom: keyboardHeight }
+            : insets.bottom > 0
+              ? { paddingBottom: insets.bottom + SPACING.md }
+              : null,
         ]}
       >
           <ScrollView

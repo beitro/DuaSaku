@@ -1,12 +1,12 @@
 import React from 'react';
 import {
   Platform,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../theme/tokens';
 
 export interface AppFrameProps {
@@ -21,18 +21,25 @@ export function AppFrame({
   backgroundColor = COLORS.bgCream,
 }: AppFrameProps): React.JSX.Element {
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isLandscape = width > height;
   const effectiveMax = isLandscape ? Math.min(width - 32, 720) : maxWidth;
   const isWide = width > effectiveMax + 32;
-  const androidTopInset = Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0;
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0
+  );
 
   return (
-    <SafeAreaView
+    <View
       style={[
         styles.outer,
         {
           backgroundColor: isWide ? COLORS.bgOuter : backgroundColor,
-          paddingTop: androidTopInset,
+          paddingTop: topInset,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
         },
       ]}
     >
@@ -57,7 +64,7 @@ export function AppFrame({
       >
         {children}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
