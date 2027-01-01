@@ -252,7 +252,7 @@ export function OnboardingScreen(): React.JSX.Element {
     <AppFrame>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           ref={scrollViewRef}
@@ -260,7 +260,7 @@ export function OnboardingScreen(): React.JSX.Element {
           contentContainerStyle={[
             styles.scrollContent,
             step === 'welcome' && styles.welcomeScrollContent,
-            keyboardHeight > 0 && { paddingBottom: SPACING.lg },
+            keyboardHeight > 0 && { paddingBottom: SPACING.xl },
           ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
