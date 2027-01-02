@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -49,14 +49,33 @@ export function OnboardingScreen(): React.JSX.Element {
   const [localError, setLocalError] = useState<string | null>(null);
 
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const shouldScrollBottomRef = useRef(false);
   const registerOtpRef = useRef<any>(null);
   const forgotOtpRef = useRef<any>(null);
 
   const scrollToFocusedBottom = () => {
+    shouldScrollBottomRef.current = true;
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated: true });
     }, 140);
+    setTimeout(() => {
+      if (shouldScrollBottomRef.current) {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }
+    }, 340);
   };
+
+  useEffect(() => {
+    if (keyboardHeight > 0 && shouldScrollBottomRef.current) {
+      const timer = setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 80);
+      return () => clearTimeout(timer);
+    }
+    if (keyboardHeight === 0) {
+      shouldScrollBottomRef.current = false;
+    }
+  }, [keyboardHeight]);
 
   const goToStep = (next: FlowStep) => {
     setStep(next);
@@ -575,6 +594,9 @@ export function OnboardingScreen(): React.JSX.Element {
                     placeholderTextColor={COLORS.textPlaceholder}
                     returnKeyType="done"
                     onFocus={scrollToFocusedBottom}
+                    onBlur={() => {
+                      shouldScrollBottomRef.current = false;
+                    }}
                     onSubmitEditing={handleRegisterAccountNext}
                     testID="register-password-input"
                   />

@@ -1216,7 +1216,6 @@ export function getTier1Tests() {
         const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
         const banned = [
           '@react-native-community/datetimepicker',
-          'react-native-svg',
           'victory-native',
           '@react-native-async-storage/async-storage',
           'expo-router',

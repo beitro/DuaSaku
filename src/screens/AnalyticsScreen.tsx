@@ -31,7 +31,7 @@ const CHART_PALETTE = [
   '#8B5CF6',
   '#EC4899',
   '#14B8A6',
-  '#64748B',
+  '#76675D',
 ] as const;
 
 function formatCompactChartTotal(n: number): string {
